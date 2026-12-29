@@ -540,10 +540,52 @@ class Renderer {
     this._drawMetallicPivot(cx, cy);
     this._drawWoodenBeam(cx, cy, state.level.beamWidth, state.beamAngle, state.vibrationOffset || 0);
     this._drawPlacementIndicator(cx, cy, state);
+    this._drawRotatingPlatforms(cx, cy, state);
     this._drawObstacles(cx, cy, state, time);
     this._drawPendulums(cx, cy, state, time);
     this._drawWeightObjects(cx, cy, state);
     this._drawWarningLights(state, time);
+  }
+
+  _drawRotatingPlatforms(cx, cy, state) {
+    if (!state.rotatingPlatforms || state.rotatingPlatforms.length === 0) return;
+    const { ctx } = this;
+
+    for (const rp of state.rotatingPlatforms) {
+      const rx = cx + rp.x;
+      const ry = cy + rp.y;
+
+      ctx.save();
+      ctx.translate(rx, ry);
+      ctx.rotate(rp.angle);
+
+      // Outer glowing rotation ring
+      ctx.strokeStyle = 'rgba(56, 189, 248, 0.35)';
+      ctx.lineWidth = 2;
+      ctx.setLineDash([8, 6]);
+      ctx.beginPath();
+      ctx.arc(0, 0, rp.w / 2 + 6, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Rotating platform bar
+      const grad = ctx.createLinearGradient(-rp.w / 2, 0, rp.w / 2, 0);
+      grad.addColorStop(0, '#0284c7');
+      grad.addColorStop(0.5, '#38bdf8');
+      grad.addColorStop(1, '#0284c7');
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.roundRect(-rp.w / 2, -rp.h / 2, rp.w, rp.h, 5);
+      ctx.fill();
+
+      // Center axle hub
+      ctx.fillStyle = '#fbbf24';
+      ctx.beginPath();
+      ctx.arc(0, 0, 6, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.restore();
+    }
   }
 
   _drawPendulums(cx, cy, state, time) {
@@ -1117,6 +1159,7 @@ class Game {
       weights: [],
       obstacles: [],
       pendulums: [],
+      rotatingPlatforms: [],
       impactParticles: [],
       placementPreview: { active: false, valid: false, snapX: 0, localY: 0, radius: 15 },
     };
@@ -1141,6 +1184,12 @@ class Game {
       this.sim.pendulums = [
         { pivotX: -55, pivotY: -210, length: 165, amplitude: 0.55, freq: 2.0, phase: 0, angle: 0, radius: 18 },
         { pivotX: 65, pivotY: -210, length: 165, amplitude: 0.55, freq: 2.3, phase: Math.PI, angle: 0, radius: 18 },
+      ];
+    } else if (level.id === 6) {
+      this.spawnWeight('cobalt', -75);
+      this.spawnWeight('steel', 75);
+      this.sim.rotatingPlatforms = [
+        { baseX: 0, baseY: -95, x: 0, y: -95, w: 120, h: 12, angle: 0, angularSpeed: 1.6, swayRange: 55, swaySpeed: 1.1 },
       ];
     } else {
       this.spawnWeight('steel', -70);
@@ -1217,8 +1266,46 @@ class Game {
     this.sim.screenShake = Math.max(0, (this.sim.screenShake || 0) - dt * 24);
     this._updateObstacles(cx, cy);
     this._updatePendulums(cx, cy);
+    this._updateRotatingPlatforms(cx, cy, dt);
     this._updateFallingWeights(dt);
     this._updateBalanceDetection(dt);
+  }
+
+  _updateRotatingPlatforms(cx, cy, dt) {
+    const platforms = this.sim.rotatingPlatforms;
+    if (!platforms || platforms.length === 0) return;
+
+    for (const rp of platforms) {
+      rp.angle += rp.angularSpeed * dt;
+      rp.x = rp.baseX + Math.sin(this.elapsed * rp.swaySpeed) * rp.swayRange;
+      rp.y = rp.baseY;
+
+      const rx = cx + rp.x;
+      const ry = cy + rp.y;
+      const cos = Math.cos(rp.angle);
+      const sin = Math.sin(rp.angle);
+
+      for (const w of this.sim.weights) {
+        const pos = this._getWeightWorldPos(w);
+        const dx = pos.x - rx;
+        const dy = pos.y - ry;
+        const localX = dx * cos + dy * sin;
+        const localY = -dx * sin + dy * cos;
+
+        if (Math.abs(localX) <= rp.w / 2 + w.type.radius && Math.abs(localY) <= rp.h / 2 + w.type.radius) {
+          const pushDir = localX >= 0 ? 1 : -1;
+          if (w.onBeam) {
+            w.beamVel += pushDir * 120;
+          } else {
+            w.vx += cos * pushDir * 110;
+            w.vy = -140;
+          }
+          w.squash = 0.45;
+          this.physics._spawnImpact(this.sim, pos.x, pos.y, '#38bdf8');
+          this.sound.playTone(320, 0.07, 'sine', 0.05);
+        }
+      }
+    }
   }
 
   _updatePendulums(cx, cy) {
