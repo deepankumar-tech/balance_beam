@@ -1017,6 +1017,10 @@ class Game {
       transitionSub: document.getElementById('transition-sub'),
       hudTimer: document.getElementById('hud-timer'),
       hudHold: document.getElementById('hud-hold'),
+      holdFill: document.getElementById('hold-fill'),
+      hudAngle: document.getElementById('hud-angle'),
+      hudBalancePct: document.getElementById('hud-balance-pct'),
+      hudWeights: document.getElementById('hud-weights'),
       hudScore: document.getElementById('hud-score'),
       balanceStatus: document.getElementById('balance-status'),
       balanceFill: document.getElementById('balance-fill'),
@@ -1542,6 +1546,14 @@ class Game {
       }
     }
 
+    const holdPct = Math.min(100, (this.sim.holdTimer / level.holdDuration) * 100);
+    const angleDeg = (beamAngle * (180 / Math.PI)).toFixed(1);
+    const balancePct = Math.max(0, Math.round((1 - angleRatio) * 100));
+
+    this.ui.holdFill.style.width = `${holdPct}%`;
+    this.ui.hudAngle.textContent = `${beamAngle >= 0 ? '+' : ''}${angleDeg}°`;
+    this.ui.hudBalancePct.textContent = `${balancePct}%`;
+    this.ui.hudWeights.textContent = `W: ${this.sim.weights.length}`;
     this.ui.hudHold.textContent = `HOLD: ${Math.min(level.holdDuration, this.sim.holdTimer).toFixed(1)} / ${level.holdDuration.toFixed(1)}s`;
     this.ui.hudScore.textContent = `SCORE: ${Math.floor(this.sim.score)}`;
   }
