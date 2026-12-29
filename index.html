@@ -205,6 +205,14 @@
     </div>
   </div>
 
+  <script>
+    window.addEventListener('error', function (e) {
+      var box = document.createElement('div');
+      box.style.cssText = 'position:fixed;bottom:12px;left:12px;right:12px;background:#991b1b;color:#fff;padding:12px 16px;z-index:9999;font-family:monospace;font-size:13px;border-radius:8px;box-shadow:0 4px 16px rgba(0,0,0,0.5);';
+      box.textContent = 'JS Error: ' + e.message + ' (Line ' + e.lineno + ')';
+      document.body.appendChild(box);
+    });
+  </script>
   <script src="game.js"></script>
 </body>
 
