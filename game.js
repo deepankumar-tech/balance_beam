@@ -1322,18 +1322,16 @@ class Game {
 
   _startLoadingSequence() {
     let progress = 0;
-    const step = () => {
-      progress = Math.min(100, progress + Math.random() * 14 + 6);
-      this.ui.loadingBar.style.width = `${progress}%`;
-      this.ui.loadingPercent.textContent = `${Math.floor(progress)}%`;
+    const timer = setInterval(() => {
+      progress = Math.min(100, progress + 12);
+      if (this.ui.loadingBar) this.ui.loadingBar.style.width = `${progress}%`;
+      if (this.ui.loadingPercent) this.ui.loadingPercent.textContent = `${progress}%`;
 
-      if (progress < 100) {
-        setTimeout(step, 90);
-      } else {
-        setTimeout(() => this.setState(GameState.MENU), 320);
+      if (progress >= 100) {
+        clearInterval(timer);
+        setTimeout(() => this.setState(GameState.MENU), 250);
       }
-    };
-    step();
+    }, 80);
   }
 
   setState(newState) {
@@ -1734,6 +1732,8 @@ class Game {
   }
 }
 
-window.addEventListener('DOMContentLoaded', () => {
+if (document.readyState === 'loading') {
+  window.addEventListener('DOMContentLoaded', () => new Game());
+} else {
   new Game();
-});
+}
