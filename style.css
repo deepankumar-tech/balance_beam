@@ -375,3 +375,43 @@ kbd {
 .btn-icon:hover {
   border-color: var(--accent);
 }
+
+/* Weight Spawner Tray */
+.weight-tray {
+  position: fixed;
+  bottom: 18px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 10px;
+  padding: 8px 12px;
+  background: var(--bg-panel);
+  border: 1px solid var(--border-subtle);
+  border-radius: 14px;
+  backdrop-filter: blur(8px);
+  pointer-events: auto;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+}
+
+.weight-btn {
+  padding: 8px 14px;
+  border-radius: 8px;
+  border: 1px solid var(--border-subtle);
+  background: rgba(15, 23, 42, 0.75);
+  color: var(--text-main);
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+  transition: border-color 0.15s ease, transform 0.12s ease, background 0.15s ease;
+}
+
+.weight-btn:hover {
+  border-color: var(--accent);
+  background: rgba(56, 189, 248, 0.14);
+  transform: translateY(-2px);
+}
+
+.weight-btn:active {
+  transform: scale(0.96);
+}
