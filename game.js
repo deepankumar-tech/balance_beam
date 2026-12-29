@@ -541,8 +541,66 @@ class Renderer {
     this._drawWoodenBeam(cx, cy, state.level.beamWidth, state.beamAngle, state.vibrationOffset || 0);
     this._drawPlacementIndicator(cx, cy, state);
     this._drawObstacles(cx, cy, state, time);
+    this._drawPendulums(cx, cy, state, time);
     this._drawWeightObjects(cx, cy, state);
     this._drawWarningLights(state, time);
+  }
+
+  _drawPendulums(cx, cy, state, time) {
+    if (!state.pendulums || state.pendulums.length === 0) return;
+    const { ctx } = this;
+
+    for (const p of state.pendulums) {
+      const px = cx + p.pivotX;
+      const py = cy + p.pivotY;
+      const bx = px + Math.sin(p.angle) * p.length;
+      const by = py + Math.cos(p.angle) * p.length;
+      const pulse = 0.5 + 0.5 * Math.sin(time * 7 + p.phase);
+
+      ctx.save();
+      // Subtle chain shadow
+      ctx.strokeStyle = 'rgba(0, 0, 0, 0.35)';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(px + 3, py + 3);
+      ctx.lineTo(bx + 3, by + 3);
+      ctx.stroke();
+
+      // Segmented metallic chain
+      ctx.strokeStyle = '#94a3b8';
+      ctx.lineWidth = 3;
+      ctx.setLineDash([6, 3]);
+      ctx.beginPath();
+      ctx.moveTo(px, py);
+      ctx.lineTo(bx, by);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Ceiling mount
+      ctx.fillStyle = '#475569';
+      ctx.beginPath();
+      ctx.arc(px, py, 6, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Warning indicator ring around bob
+      ctx.strokeStyle = `rgba(244, 63, 94, ${0.35 + 0.45 * pulse})`;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(bx, by, p.radius + 5, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // Heavy metallic pendulum bob
+      const grad = ctx.createRadialGradient(bx - 5, by - 5, 2, bx, by, p.radius);
+      grad.addColorStop(0, '#fca5a5');
+      grad.addColorStop(0.5, '#e11d48');
+      grad.addColorStop(1, '#4c0519');
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.arc(bx, by, p.radius, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.restore();
+    }
   }
 
   _drawObstacles(cx, cy, state, time) {
@@ -1058,6 +1116,7 @@ class Game {
       fallIndex: 0,
       weights: [],
       obstacles: [],
+      pendulums: [],
       impactParticles: [],
       placementPreview: { active: false, valid: false, snapX: 0, localY: 0, radius: 15 },
     };
@@ -1075,6 +1134,13 @@ class Game {
         { pattern: 'horizontal', baseX: 0, baseY: -52, x: 0, y: -52, w: 46, h: 22, range: 120, speed: 1.8, phase: 0 },
         { pattern: 'vertical', baseX: -90, baseY: -85, x: -90, y: -85, w: 28, h: 36, range: 48, speed: 2.4, phase: 1.2 },
         { pattern: 'vertical', baseX: 90, baseY: -85, x: 90, y: -85, w: 28, h: 36, range: 48, speed: 2.4, phase: 4.3 },
+      ];
+    } else if (level.id === 5) {
+      this.spawnWeight('steel', -80);
+      this.spawnWeight('brass', 85);
+      this.sim.pendulums = [
+        { pivotX: -55, pivotY: -210, length: 165, amplitude: 0.55, freq: 2.0, phase: 0, angle: 0, radius: 18 },
+        { pivotX: 65, pivotY: -210, length: 165, amplitude: 0.55, freq: 2.3, phase: Math.PI, angle: 0, radius: 18 },
       ];
     } else {
       this.spawnWeight('steel', -70);
@@ -1150,8 +1216,38 @@ class Game {
     this.physics.step(this.sim, tilt, dt, cx, cy);
     this.sim.screenShake = Math.max(0, (this.sim.screenShake || 0) - dt * 24);
     this._updateObstacles(cx, cy);
+    this._updatePendulums(cx, cy);
     this._updateFallingWeights(dt);
     this._updateBalanceDetection(dt);
+  }
+
+  _updatePendulums(cx, cy) {
+    const pendulums = this.sim.pendulums;
+    if (!pendulums || pendulums.length === 0) return;
+
+    for (const p of pendulums) {
+      p.angle = p.amplitude * Math.sin(this.elapsed * p.freq + p.phase);
+      const bx = cx + p.pivotX + Math.sin(p.angle) * p.length;
+      const by = cy + p.pivotY + Math.cos(p.angle) * p.length;
+
+      for (const w of this.sim.weights) {
+        const pos = this._getWeightWorldPos(w);
+        const dist = Math.hypot(pos.x - bx, pos.y - by);
+        if (dist < p.radius + w.type.radius) {
+          const pushDir = pos.x >= bx ? 1 : -1;
+          if (w.onBeam) {
+            w.beamVel += pushDir * 175;
+          } else {
+            w.vx += pushDir * 175;
+            w.vy = -130;
+          }
+          w.squash = 0.6;
+          this.sim.screenShake = Math.min(8, (this.sim.screenShake || 0) + 3.5);
+          this.physics._spawnImpact(this.sim, pos.x, pos.y, '#f43f5e');
+          this.sound.playTone(220, 0.09, 'sawtooth', 0.06);
+        }
+      }
+    }
   }
 
   _updateFallingWeights(dt) {
