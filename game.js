@@ -735,7 +735,7 @@ class Renderer {
 }
 
 /**
- * Manages the 6 Playable Levels
+ * Manages the 6 Playable Levels & LocalStorage Progression
  */
 class LevelManager {
   constructor(gridEl, onSelect) {
@@ -743,16 +743,69 @@ class LevelManager {
     this.currentIndex = 0;
     this.gridEl = gridEl;
     this.onSelect = onSelect;
+    this.storageKey = 'balance_beam_progress_v1';
+    this.progress = this._loadProgress();
+    this._renderGrid();
+  }
+
+  _loadProgress() {
+    try {
+      const raw = localStorage.getItem(this.storageKey);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        return {
+          unlocked: Math.max(1, Math.min(this.levels.length, parsed.unlocked || 1)),
+          completed: Array.isArray(parsed.completed) ? parsed.completed : [],
+        };
+      }
+    } catch (_) {
+      // Ignore storage errors
+    }
+    return { unlocked: 1, completed: [] };
+  }
+
+  _saveProgress() {
+    try {
+      localStorage.setItem(this.storageKey, JSON.stringify(this.progress));
+    } catch (_) {
+      // Ignore storage errors
+    }
+  }
+
+  markCompleted(levelId) {
+    if (!this.progress.completed.includes(levelId)) {
+      this.progress.completed.push(levelId);
+    }
+    if (levelId >= this.progress.unlocked && levelId < this.levels.length) {
+      this.progress.unlocked = levelId + 1;
+    }
+    this._saveProgress();
     this._renderGrid();
   }
 
   _renderGrid() {
     this.gridEl.innerHTML = '';
     this.levels.forEach((lvl, idx) => {
+      const isUnlocked = lvl.id <= this.progress.unlocked;
+      const isCompleted = this.progress.completed.includes(lvl.id);
+
       const card = document.createElement('button');
       card.className = 'level-card';
-      card.innerHTML = `<span class="lvl-num">${lvl.id}</span><span class="lvl-name">${lvl.name}</span>`;
-      card.addEventListener('click', () => this.onSelect(idx));
+      if (!isUnlocked) card.classList.add('locked');
+      if (isCompleted) card.classList.add('completed');
+      card.disabled = !isUnlocked;
+
+      const timeText = lvl.timeLimit > 0 ? '3m' : 'No Limit';
+      const statusHtml = isCompleted
+        ? '<span class="lvl-badge">✓ COMPLETED</span>'
+        : isUnlocked
+          ? `<span class="lvl-meta">Hold ${lvl.holdDuration}s • ${timeText}</span>`
+          : '<span class="lvl-meta">🔒 LOCKED</span>';
+
+      card.innerHTML = `<span class="lvl-num">${lvl.id}</span><span class="lvl-name">${lvl.name}</span>${statusHtml}`;
+      if (isUnlocked) {
+        card.addEventListener('click', () => this.onSelect(idx));
+      }
       this.gridEl.appendChild(card);
     });
   }
@@ -1444,6 +1497,7 @@ class Game {
         }
         if (this.sim.holdTimer >= level.holdDuration) {
           this.sound.playReward();
+          this.levelManager.markCompleted(level.id);
           this.ui.completeScore.textContent = `SCORE: ${Math.floor(this.sim.score)}`;
           this.setState(GameState.LEVEL_COMPLETE);
         }
