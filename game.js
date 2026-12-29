@@ -66,12 +66,12 @@ class SoundManager {
  * Foundation for 6 Playable Levels
  */
 const LEVELS = [
-  { id: 1, name: 'Balance Basics', beamWidth: 420, maxTilt: 0.35, gravity: 520, friction: 0.992, wind: 0, holdDuration: 5.0 },
-  { id: 2, name: 'Gentle Breeze', beamWidth: 390, maxTilt: 0.38, gravity: 560, friction: 0.992, wind: 28, holdDuration: 6.0 },
-  { id: 3, name: 'Narrow Edge', beamWidth: 330, maxTilt: 0.40, gravity: 600, friction: 0.994, wind: -22, holdDuration: 7.0 },
-  { id: 4, name: 'Crosswinds', beamWidth: 320, maxTilt: 0.42, gravity: 640, friction: 0.995, wind: 48, holdDuration: 8.0 },
-  { id: 5, name: 'Ice Surface', beamWidth: 300, maxTilt: 0.44, gravity: 680, friction: 0.9985, wind: -36, holdDuration: 9.0 },
-  { id: 6, name: 'Final Equilibrium', beamWidth: 260, maxTilt: 0.46, gravity: 740, friction: 0.998, wind: 58, holdDuration: 10.0 },
+  { id: 1, name: 'Balance Basics', beamWidth: 420, maxTilt: 0.35, gravity: 520, friction: 0.992, wind: 0, holdDuration: 5.0, timeLimit: 0, safeRatio: 0.45, critRatio: 0.80 },
+  { id: 2, name: 'Weight Control', beamWidth: 360, maxTilt: 0.32, gravity: 560, friction: 0.992, wind: 18, holdDuration: 6.0, timeLimit: 180, safeRatio: 0.35, critRatio: 0.72 },
+  { id: 3, name: 'Narrow Edge', beamWidth: 330, maxTilt: 0.40, gravity: 600, friction: 0.994, wind: -22, holdDuration: 7.0, timeLimit: 180, safeRatio: 0.35, critRatio: 0.72 },
+  { id: 4, name: 'Crosswinds', beamWidth: 320, maxTilt: 0.42, gravity: 640, friction: 0.995, wind: 48, holdDuration: 8.0, timeLimit: 180, safeRatio: 0.35, critRatio: 0.72 },
+  { id: 5, name: 'Ice Surface', beamWidth: 300, maxTilt: 0.44, gravity: 680, friction: 0.9985, wind: -36, holdDuration: 9.0, timeLimit: 180, safeRatio: 0.32, critRatio: 0.70 },
+  { id: 6, name: 'Final Equilibrium', beamWidth: 260, maxTilt: 0.46, gravity: 740, friction: 0.998, wind: 58, holdDuration: 10.0, timeLimit: 180, safeRatio: 0.30, critRatio: 0.68 },
 ];
 
 /**
@@ -805,6 +805,7 @@ class Game {
       levelSelect: document.getElementById('level-select-screen'),
       pause: document.getElementById('pause-screen'),
       gameOver: document.getElementById('gameover-screen'),
+      gameOverReason: document.getElementById('gameover-reason'),
       gameOverScore: document.getElementById('gameover-score'),
       complete: document.getElementById('complete-screen'),
       completeScore: document.getElementById('complete-score'),
@@ -817,6 +818,7 @@ class Game {
       hudScore: document.getElementById('hud-score'),
       balanceStatus: document.getElementById('balance-status'),
       balanceFill: document.getElementById('balance-fill'),
+      balanceNeedle: document.getElementById('balance-needle'),
     };
 
     this.levelManager = new LevelManager(
@@ -934,6 +936,12 @@ class Game {
       w.beamX = preview.snapX;
       w.beamVel = 0;
       w.squash = 0.45;
+      const cx = this.renderer.width / 2;
+      const cy = this.renderer.height * 0.58;
+      const cos = Math.cos(this.sim.beamAngle);
+      const sin = Math.sin(this.sim.beamAngle);
+      this.physics._spawnImpact(this.sim, cx + w.beamX * cos, cy + w.beamX * sin, w.type.colorTop);
+      this.sound.playTone(440, 0.08, 'sine', 0.06);
     }
 
     w.isDragging = false;
@@ -1008,11 +1016,21 @@ class Game {
       placementPreview: { active: false, valid: false, snapX: 0, localY: 0, radius: 15 },
     };
     this.draggedWeight = null;
-    this.spawnWeight('brass', level.id === 1 ? 85 : 0);
+    if (level.id === 1) {
+      this.spawnWeight('brass', 85);
+    } else if (level.id === 2) {
+      this.spawnWeight('steel', -95);
+      this.spawnWeight('brass', 110);
+      this.spawnWeight('cobalt', -35);
+    } else {
+      this.spawnWeight('steel', -70);
+      this.spawnWeight('brass', 80);
+    }
     this.elapsed = 0;
     this.ui.hudLevel.textContent = `LEVEL ${level.id} / ${LEVELS.length}`;
     this.ui.hudLevelName.textContent = level.name;
-    this.ui.hudTimer.textContent = '00:00';
+    this.ui.hudTimer.classList.remove('timer-low');
+    this.ui.hudTimer.textContent = level.timeLimit > 0 ? '03:00' : '00:00';
     this.ui.hudHold.textContent = `HOLD: 0.0 / ${level.holdDuration.toFixed(1)}s`;
     this.ui.tutorialBanner.classList.toggle('hidden', level.id !== 1);
     this.setState(GameState.PLAYING);
@@ -1022,9 +1040,25 @@ class Game {
     if (this.state !== GameState.PLAYING) return;
 
     this.elapsed += dt;
-    const mins = String(Math.floor(this.elapsed / 60)).padStart(2, '0');
-    const secs = String(Math.floor(this.elapsed % 60)).padStart(2, '0');
-    this.ui.hudTimer.textContent = `${mins}:${secs}`;
+    const { level } = this.sim;
+    if (level.timeLimit > 0) {
+      const remaining = Math.max(0, level.timeLimit - this.elapsed);
+      const mins = String(Math.floor(remaining / 60)).padStart(2, '0');
+      const secs = String(Math.floor(remaining % 60)).padStart(2, '0');
+      this.ui.hudTimer.textContent = `${mins}:${secs}`;
+      this.ui.hudTimer.classList.toggle('timer-low', remaining <= 30);
+      if (remaining <= 0) {
+        this.sound.playFail();
+        this.ui.gameOverReason.textContent = 'Time expired!';
+        this.ui.gameOverScore.textContent = `FINAL SCORE: ${Math.floor(this.sim.score)}`;
+        this.setState(GameState.GAME_OVER);
+        return;
+      }
+    } else {
+      const mins = String(Math.floor(this.elapsed / 60)).padStart(2, '0');
+      const secs = String(Math.floor(this.elapsed % 60)).padStart(2, '0');
+      this.ui.hudTimer.textContent = `${mins}:${secs}`;
+    }
 
     const cx = this.renderer.width / 2;
     const cy = this.renderer.height * 0.58;
@@ -1067,13 +1101,15 @@ class Game {
     const { level, beamAngle, angularVel } = this.sim;
     const angleRatio = Math.min(1, Math.abs(beamAngle) / level.maxTilt);
     const pct = Math.round(angleRatio * 100);
+    const needlePct = 50 + (beamAngle / level.maxTilt) * 48;
+    this.ui.balanceNeedle.style.left = `${Math.max(2, Math.min(98, needlePct))}%`;
 
     let status = 'SAFE';
     let color = '#34d399';
-    if (angleRatio >= 0.8) {
+    if (angleRatio >= (level.critRatio || 0.8)) {
       status = 'CRITICAL';
       color = '#fb7185';
-    } else if (angleRatio >= 0.45) {
+    } else if (angleRatio >= (level.safeRatio || 0.45)) {
       status = 'WARNING';
       color = '#fbbf24';
     }
@@ -1091,6 +1127,7 @@ class Game {
       this.sound.playWarning(this.elapsed);
       if (this.sim.criticalTimer >= 2.0) {
         this.sound.playFail();
+        this.ui.gameOverReason.textContent = 'Beam exceeded permitted angle.';
         this.ui.gameOverScore.textContent = `FINAL SCORE: ${Math.floor(this.sim.score)}`;
         this.setState(GameState.GAME_OVER);
       }
