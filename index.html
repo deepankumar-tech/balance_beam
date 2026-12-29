@@ -65,11 +65,15 @@
         <div class="balance-meter" aria-label="Balance Stability Meter">
           <div class="meter-header">
             <span id="balance-status" class="status-badge status-safe">SAFE</span>
+            <span id="hud-hold" class="hud-hold">HOLD: 0.0 / 5.0s</span>
             <span id="hud-score" class="hud-score">SCORE: 0</span>
           </div>
           <div class="meter-track">
             <div id="balance-fill" class="meter-fill"></div>
           </div>
+        </div>
+        <div id="tutorial-banner" class="tutorial-banner hidden">
+          Drag the weight toward the center or use <kbd>A</kbd>/<kbd>D</kbd> to balance!
         </div>
       </div>
       <div class="hud-right">
@@ -104,6 +108,20 @@
         <div class="menu-actions">
           <button id="btn-retry" class="btn btn-primary">RETRY LEVEL</button>
           <button id="btn-gameover-menu" class="btn btn-secondary">MAIN MENU</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Level Complete Overlay -->
+    <div id="complete-screen" class="overlay">
+      <div class="panel small-panel">
+        <h2 class="success-title">LEVEL COMPLETE</h2>
+        <p id="complete-message" class="tagline">Equilibrium achieved!</p>
+        <p id="complete-score" class="hud-score" style="margin-bottom: 20px;">SCORE: 0</p>
+        <div class="menu-actions">
+          <button id="btn-next-level" class="btn btn-primary">NEXT LEVEL</button>
+          <button id="btn-replay" class="btn btn-secondary">REPLAY</button>
+          <button id="btn-complete-menu" class="btn btn-secondary">MAIN MENU</button>
         </div>
       </div>
     </div>

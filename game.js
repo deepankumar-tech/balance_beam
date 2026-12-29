@@ -10,6 +10,7 @@ const GameState = Object.freeze({
   PLAYING: 'PLAYING',
   PAUSED: 'PAUSED',
   GAME_OVER: 'GAME_OVER',
+  LEVEL_COMPLETE: 'LEVEL_COMPLETE',
 });
 
 /**
@@ -65,12 +66,12 @@ class SoundManager {
  * Foundation for 6 Playable Levels
  */
 const LEVELS = [
-  { id: 1, name: 'Steady Ground', beamWidth: 420, maxTilt: 0.35, gravity: 520, friction: 0.992, wind: 0 },
-  { id: 2, name: 'Gentle Breeze', beamWidth: 390, maxTilt: 0.38, gravity: 560, friction: 0.992, wind: 28 },
-  { id: 3, name: 'Narrow Edge', beamWidth: 330, maxTilt: 0.40, gravity: 600, friction: 0.994, wind: -22 },
-  { id: 4, name: 'Crosswinds', beamWidth: 320, maxTilt: 0.42, gravity: 640, friction: 0.995, wind: 48 },
-  { id: 5, name: 'Ice Surface', beamWidth: 300, maxTilt: 0.44, gravity: 680, friction: 0.9985, wind: -36 },
-  { id: 6, name: 'Final Equilibrium', beamWidth: 260, maxTilt: 0.46, gravity: 740, friction: 0.998, wind: 58 },
+  { id: 1, name: 'Balance Basics', beamWidth: 420, maxTilt: 0.35, gravity: 520, friction: 0.992, wind: 0, holdDuration: 5.0 },
+  { id: 2, name: 'Gentle Breeze', beamWidth: 390, maxTilt: 0.38, gravity: 560, friction: 0.992, wind: 28, holdDuration: 6.0 },
+  { id: 3, name: 'Narrow Edge', beamWidth: 330, maxTilt: 0.40, gravity: 600, friction: 0.994, wind: -22, holdDuration: 7.0 },
+  { id: 4, name: 'Crosswinds', beamWidth: 320, maxTilt: 0.42, gravity: 640, friction: 0.995, wind: 48, holdDuration: 8.0 },
+  { id: 5, name: 'Ice Surface', beamWidth: 300, maxTilt: 0.44, gravity: 680, friction: 0.9985, wind: -36, holdDuration: 9.0 },
+  { id: 6, name: 'Final Equilibrium', beamWidth: 260, maxTilt: 0.46, gravity: 740, friction: 0.998, wind: 58, holdDuration: 10.0 },
 ];
 
 /**
@@ -805,10 +806,14 @@ class Game {
       pause: document.getElementById('pause-screen'),
       gameOver: document.getElementById('gameover-screen'),
       gameOverScore: document.getElementById('gameover-score'),
+      complete: document.getElementById('complete-screen'),
+      completeScore: document.getElementById('complete-score'),
+      tutorialBanner: document.getElementById('tutorial-banner'),
       hud: document.getElementById('hud'),
       hudLevel: document.getElementById('hud-level'),
       hudLevelName: document.getElementById('hud-level-name'),
       hudTimer: document.getElementById('hud-timer'),
+      hudHold: document.getElementById('hud-hold'),
       hudScore: document.getElementById('hud-score'),
       balanceStatus: document.getElementById('balance-status'),
       balanceFill: document.getElementById('balance-fill'),
@@ -850,6 +855,12 @@ class Game {
     document.getElementById('btn-quit').addEventListener('click', () => this.setState(GameState.MENU));
     document.getElementById('btn-retry').addEventListener('click', () => this.startLevel(this.levelManager.currentIndex));
     document.getElementById('btn-gameover-menu').addEventListener('click', () => this.setState(GameState.MENU));
+    document.getElementById('btn-next-level').addEventListener('click', () => {
+      const next = (this.levelManager.currentIndex + 1) % LEVELS.length;
+      this.startLevel(next);
+    });
+    document.getElementById('btn-replay').addEventListener('click', () => this.startLevel(this.levelManager.currentIndex));
+    document.getElementById('btn-complete-menu').addEventListener('click', () => this.setState(GameState.MENU));
 
     this.input.onPauseToggle = () => {
       if (this.state === GameState.PLAYING || this.state === GameState.PAUSED) {
@@ -971,6 +982,7 @@ class Game {
     this.ui.levelSelect.classList.toggle('active', newState === GameState.LEVEL_SELECT);
     this.ui.pause.classList.toggle('active', newState === GameState.PAUSED);
     this.ui.gameOver.classList.toggle('active', newState === GameState.GAME_OVER);
+    this.ui.complete.classList.toggle('active', newState === GameState.LEVEL_COMPLETE);
     this.ui.hud.classList.toggle('hidden', newState !== GameState.PLAYING && newState !== GameState.PAUSED);
   }
 
@@ -987,6 +999,7 @@ class Game {
       netTorque: 0,
       balanceStatus: 'SAFE',
       criticalTimer: 0,
+      holdTimer: 0,
       score: 0,
       rewardTimer: 0,
       vibrationOffset: 0,
@@ -995,11 +1008,13 @@ class Game {
       placementPreview: { active: false, valid: false, snapX: 0, localY: 0, radius: 15 },
     };
     this.draggedWeight = null;
-    this.spawnWeight('brass', 0);
+    this.spawnWeight('brass', level.id === 1 ? 85 : 0);
     this.elapsed = 0;
     this.ui.hudLevel.textContent = `LEVEL ${level.id} / ${LEVELS.length}`;
     this.ui.hudLevelName.textContent = level.name;
     this.ui.hudTimer.textContent = '00:00';
+    this.ui.hudHold.textContent = `HOLD: 0.0 / ${level.holdDuration.toFixed(1)}s`;
+    this.ui.tutorialBanner.classList.toggle('hidden', level.id !== 1);
     this.setState(GameState.PLAYING);
   }
 
@@ -1085,17 +1100,24 @@ class Game {
     } else {
       this.sim.vibrationOffset = 0;
       this.sim.criticalTimer = Math.max(0, this.sim.criticalTimer - dt);
-      // Reward stable balancing
+      // Reward stable balancing & track win hold duration
       if (Math.abs(angularVel) < 0.25 && this.sim.weights.some((w) => w.onBeam)) {
         this.sim.score += dt * 15;
+        this.sim.holdTimer += dt;
         this.sim.rewardTimer += dt;
         if (this.sim.rewardTimer >= 3.0) {
           this.sim.rewardTimer = 0;
           this.sound.playReward();
         }
+        if (this.sim.holdTimer >= level.holdDuration) {
+          this.sound.playReward();
+          this.ui.completeScore.textContent = `SCORE: ${Math.floor(this.sim.score)}`;
+          this.setState(GameState.LEVEL_COMPLETE);
+        }
       }
     }
 
+    this.ui.hudHold.textContent = `HOLD: ${Math.min(level.holdDuration, this.sim.holdTimer).toFixed(1)} / ${level.holdDuration.toFixed(1)}s`;
     this.ui.hudScore.textContent = `SCORE: ${Math.floor(this.sim.score)}`;
   }
 

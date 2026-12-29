@@ -486,3 +486,33 @@ kbd {
 .danger-title {
   color: var(--danger);
 }
+
+.success-title {
+  color: #34d399;
+}
+
+.hud-hold {
+  color: var(--accent);
+  font-variant-numeric: tabular-nums;
+}
+
+.tutorial-banner {
+  margin-top: 6px;
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: rgba(56, 189, 248, 0.14);
+  border: 1px solid rgba(56, 189, 248, 0.35);
+  color: var(--text-main);
+  font-size: 0.78rem;
+  font-weight: 600;
+  animation: tutorialPulse 2.2s ease-in-out infinite;
+}
+
+.tutorial-banner.hidden {
+  display: none;
+}
+
+@keyframes tutorialPulse {
+  0%, 100% { transform: translateY(0); opacity: 0.88; }
+  50% { transform: translateY(-2px); opacity: 1; }
+}
