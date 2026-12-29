@@ -1323,413 +1323,413 @@ class Game {
   _startLoadingSequence() {
     let progress = 0;
     const timer = setInterval(() => {
-      progress = Math.min(100, progress + 12);
+      progress = Math.min(100, progress + 25);
       if (this.ui.loadingBar) this.ui.loadingBar.style.width = `${progress}%`;
       if (this.ui.loadingPercent) this.ui.loadingPercent.textContent = `${progress}%`;
 
       if (progress >= 100) {
         clearInterval(timer);
-        setTimeout(() => this.setState(GameState.MENU), 250);
+        this.setState(GameState.MENU);
       }
-    }, 80);
+  }, 60);
+}
+
+setState(newState) {
+  this.state = newState;
+  this.ui.loading.classList.toggle('active', newState === GameState.LOADING);
+  this.ui.menu.classList.toggle('active', newState === GameState.MENU);
+  this.ui.levelSelect.classList.toggle('active', newState === GameState.LEVEL_SELECT);
+  this.ui.instructions.classList.toggle('active', newState === GameState.INSTRUCTIONS);
+  this.ui.settings.classList.toggle('active', newState === GameState.SETTINGS);
+  this.ui.pause.classList.toggle('active', newState === GameState.PAUSED);
+  this.ui.gameOver.classList.toggle('active', newState === GameState.GAME_OVER);
+  this.ui.complete.classList.toggle('active', newState === GameState.LEVEL_COMPLETE);
+  this.ui.championship.classList.toggle('active', newState === GameState.CHAMPIONSHIP);
+  this.ui.hud.classList.toggle('hidden', newState !== GameState.PLAYING && newState !== GameState.PAUSED);
+}
+
+togglePause() {
+  this.setState(this.state === GameState.PLAYING ? GameState.PAUSED : GameState.PLAYING);
+}
+
+startLevel(index) {
+  const level = this.levelManager.getLevel(index);
+  this.sim = {
+    level,
+    beamAngle: 0,
+    angularVel: 0,
+    netTorque: 0,
+    balanceStatus: 'SAFE',
+    criticalTimer: 0,
+    holdTimer: 0,
+    score: 0,
+    displayScore: 0,
+    combo: 1,
+    comboTimer: 0,
+    rewardTimer: 0,
+    vibrationOffset: 0,
+    screenShake: 0,
+    fallTimer: 0,
+    fallIndex: 0,
+    weights: [],
+    obstacles: [],
+    pendulums: [],
+    rotatingPlatforms: [],
+    impactParticles: [],
+    placementPreview: { active: false, valid: false, snapX: 0, localY: 0, radius: 15 },
+  };
+  this.draggedWeight = null;
+  if (level.id === 1) {
+    this.spawnWeight('brass', 85);
+  } else if (level.id === 2) {
+    this.spawnWeight('steel', -95);
+    this.spawnWeight('brass', 110);
+    this.spawnWeight('cobalt', -35);
+  } else if (level.id === 3) {
+    this.spawnWeight('steel', -85);
+    this.spawnWeight('brass', 90);
+    this.sim.obstacles = [
+      { pattern: 'horizontal', baseX: 0, baseY: -52, x: 0, y: -52, w: 46, h: 22, range: 120, speed: 1.8, phase: 0 },
+      { pattern: 'vertical', baseX: -90, baseY: -85, x: -90, y: -85, w: 28, h: 36, range: 48, speed: 2.4, phase: 1.2 },
+      { pattern: 'vertical', baseX: 90, baseY: -85, x: 90, y: -85, w: 28, h: 36, range: 48, speed: 2.4, phase: 4.3 },
+    ];
+  } else if (level.id === 5) {
+    this.spawnWeight('steel', -80);
+    this.spawnWeight('brass', 85);
+    this.sim.pendulums = [
+      { pivotX: -55, pivotY: -210, length: 165, amplitude: 0.55, freq: 2.0, phase: 0, angle: 0, radius: 18 },
+      { pivotX: 65, pivotY: -210, length: 165, amplitude: 0.55, freq: 2.3, phase: Math.PI, angle: 0, radius: 18 },
+    ];
+  } else if (level.id === 6) {
+    this.spawnWeight('cobalt', -75);
+    this.spawnWeight('steel', 75);
+    this.sim.obstacles = [
+      { pattern: 'horizontal', baseX: 0, baseY: -50, x: 0, y: -50, w: 42, h: 20, range: 105, speed: 2.1, phase: 0 },
+    ];
+    this.sim.pendulums = [
+      { pivotX: 0, pivotY: -215, length: 155, amplitude: 0.52, freq: 2.2, phase: 0.5, angle: 0, radius: 16 },
+    ];
+    this.sim.rotatingPlatforms = [
+      { baseX: 0, baseY: -105, x: 0, y: -105, w: 110, h: 12, angle: 0, angularSpeed: 1.8, swayRange: 65, swaySpeed: 1.2 },
+    ];
+  } else {
+    this.spawnWeight('steel', -70);
+    this.spawnWeight('brass', 80);
+  }
+  this.elapsed = 0;
+  this.ui.hudLevel.textContent = `LEVEL ${level.id} / ${LEVELS.length}`;
+  this.ui.hudLevelName.textContent = level.name;
+  this.ui.hudDifficulty.textContent = level.diff;
+  this.ui.hudTimer.classList.remove('timer-low');
+  if (level.timeLimit > 0) {
+    const m = String(Math.floor(level.timeLimit / 60)).padStart(2, '0');
+    const s = String(level.timeLimit % 60).padStart(2, '0');
+    this.ui.hudTimer.textContent = `${m}:${s}`;
+  } else {
+    this.ui.hudTimer.textContent = '00:00';
+  }
+  this.ui.hudHold.textContent = `HOLD: 0.0 / ${level.holdDuration.toFixed(1)}s`;
+  this.ui.tutorialBanner.classList.toggle('hidden', level.id !== 1);
+
+  // Animated level transition banner
+  this.ui.transitionTitle.textContent = `LEVEL ${level.id}`;
+  this.ui.transitionSub.textContent = `${level.name} • ${level.diff}`;
+  this.ui.levelTransition.classList.remove('hidden');
+  clearTimeout(this._transitionTimer);
+  this._transitionTimer = setTimeout(() => {
+    this.ui.levelTransition.classList.add('hidden');
+  }, 1300);
+
+  this.setState(GameState.PLAYING);
+}
+
+_update(dt) {
+  if (this.state !== GameState.PLAYING) return;
+
+  this.elapsed += dt;
+  const { level } = this.sim;
+  if (level.timeLimit > 0) {
+    const remaining = Math.max(0, level.timeLimit - this.elapsed);
+    const mins = String(Math.floor(remaining / 60)).padStart(2, '0');
+    const secs = String(Math.floor(remaining % 60)).padStart(2, '0');
+    this.ui.hudTimer.textContent = `${mins}:${secs}`;
+    this.ui.hudTimer.classList.toggle('timer-low', remaining <= 30);
+    if (remaining <= 0) {
+      this.sound.playFail();
+      this.ui.gameOverReason.textContent = 'Time expired!';
+      this.ui.gameOverScore.textContent = `FINAL SCORE: ${Math.floor(this.sim.score)}`;
+      this.setState(GameState.GAME_OVER);
+      return;
+    }
+  } else {
+    const mins = String(Math.floor(this.elapsed / 60)).padStart(2, '0');
+    const secs = String(Math.floor(this.elapsed % 60)).padStart(2, '0');
+    this.ui.hudTimer.textContent = `${mins}:${secs}`;
   }
 
-  setState(newState) {
-    this.state = newState;
-    this.ui.loading.classList.toggle('active', newState === GameState.LOADING);
-    this.ui.menu.classList.toggle('active', newState === GameState.MENU);
-    this.ui.levelSelect.classList.toggle('active', newState === GameState.LEVEL_SELECT);
-    this.ui.instructions.classList.toggle('active', newState === GameState.INSTRUCTIONS);
-    this.ui.settings.classList.toggle('active', newState === GameState.SETTINGS);
-    this.ui.pause.classList.toggle('active', newState === GameState.PAUSED);
-    this.ui.gameOver.classList.toggle('active', newState === GameState.GAME_OVER);
-    this.ui.complete.classList.toggle('active', newState === GameState.LEVEL_COMPLETE);
-    this.ui.championship.classList.toggle('active', newState === GameState.CHAMPIONSHIP);
-    this.ui.hud.classList.toggle('hidden', newState !== GameState.PLAYING && newState !== GameState.PAUSED);
-  }
+  const cx = this.renderer.width / 2;
+  const cy = this.renderer.height * 0.58;
 
-  togglePause() {
-    this.setState(this.state === GameState.PLAYING ? GameState.PAUSED : GameState.PLAYING);
-  }
+  // Smooth movement interpolation & snapping preview for dragged weight
+  if (this.draggedWeight) {
+    const w = this.draggedWeight;
+    const lerpFactor = Math.min(1, dt * 18);
+    w.x += (this.dragTarget.x - w.x) * lerpFactor;
+    w.y += (this.dragTarget.y - w.y) * lerpFactor;
 
-  startLevel(index) {
-    const level = this.levelManager.getLevel(index);
-    this.sim = {
-      level,
-      beamAngle: 0,
-      angularVel: 0,
-      netTorque: 0,
-      balanceStatus: 'SAFE',
-      criticalTimer: 0,
-      holdTimer: 0,
-      score: 0,
-      displayScore: 0,
-      combo: 1,
-      comboTimer: 0,
-      rewardTimer: 0,
-      vibrationOffset: 0,
-      screenShake: 0,
-      fallTimer: 0,
-      fallIndex: 0,
-      weights: [],
-      obstacles: [],
-      pendulums: [],
-      rotatingPlatforms: [],
-      impactParticles: [],
-      placementPreview: { active: false, valid: false, snapX: 0, localY: 0, radius: 15 },
+    const cos = Math.cos(this.sim.beamAngle);
+    const sin = Math.sin(this.sim.beamAngle);
+    const dx = w.x - cx;
+    const dy = w.y - cy;
+    const localX = dx * cos + dy * sin;
+    const localY = -dx * sin + dy * cos;
+
+    const halfW = this.sim.level.beamWidth / 2 - w.type.radius;
+    const snapStep = 12;
+    const snappedX = Math.round(localX / snapStep) * snapStep;
+    const validX = Math.abs(snappedX) <= halfW;
+    const validY = localY >= -140 && localY <= 24;
+
+    this.sim.placementPreview = {
+      active: validY,
+      valid: validX && validY,
+      snapX: Math.max(-halfW, Math.min(halfW, snappedX)),
+      localY,
+      radius: w.type.radius,
     };
-    this.draggedWeight = null;
-    if (level.id === 1) {
-      this.spawnWeight('brass', 85);
-    } else if (level.id === 2) {
-      this.spawnWeight('steel', -95);
-      this.spawnWeight('brass', 110);
-      this.spawnWeight('cobalt', -35);
-    } else if (level.id === 3) {
-      this.spawnWeight('steel', -85);
-      this.spawnWeight('brass', 90);
-      this.sim.obstacles = [
-        { pattern: 'horizontal', baseX: 0, baseY: -52, x: 0, y: -52, w: 46, h: 22, range: 120, speed: 1.8, phase: 0 },
-        { pattern: 'vertical', baseX: -90, baseY: -85, x: -90, y: -85, w: 28, h: 36, range: 48, speed: 2.4, phase: 1.2 },
-        { pattern: 'vertical', baseX: 90, baseY: -85, x: 90, y: -85, w: 28, h: 36, range: 48, speed: 2.4, phase: 4.3 },
-      ];
-    } else if (level.id === 5) {
-      this.spawnWeight('steel', -80);
-      this.spawnWeight('brass', 85);
-      this.sim.pendulums = [
-        { pivotX: -55, pivotY: -210, length: 165, amplitude: 0.55, freq: 2.0, phase: 0, angle: 0, radius: 18 },
-        { pivotX: 65, pivotY: -210, length: 165, amplitude: 0.55, freq: 2.3, phase: Math.PI, angle: 0, radius: 18 },
-      ];
-    } else if (level.id === 6) {
-      this.spawnWeight('cobalt', -75);
-      this.spawnWeight('steel', 75);
-      this.sim.obstacles = [
-        { pattern: 'horizontal', baseX: 0, baseY: -50, x: 0, y: -50, w: 42, h: 20, range: 105, speed: 2.1, phase: 0 },
-      ];
-      this.sim.pendulums = [
-        { pivotX: 0, pivotY: -215, length: 155, amplitude: 0.52, freq: 2.2, phase: 0.5, angle: 0, radius: 16 },
-      ];
-      this.sim.rotatingPlatforms = [
-        { baseX: 0, baseY: -105, x: 0, y: -105, w: 110, h: 12, angle: 0, angularSpeed: 1.8, swayRange: 65, swaySpeed: 1.2 },
-      ];
-    } else {
-      this.spawnWeight('steel', -70);
-      this.spawnWeight('brass', 80);
-    }
-    this.elapsed = 0;
-    this.ui.hudLevel.textContent = `LEVEL ${level.id} / ${LEVELS.length}`;
-    this.ui.hudLevelName.textContent = level.name;
-    this.ui.hudDifficulty.textContent = level.diff;
-    this.ui.hudTimer.classList.remove('timer-low');
-    if (level.timeLimit > 0) {
-      const m = String(Math.floor(level.timeLimit / 60)).padStart(2, '0');
-      const s = String(level.timeLimit % 60).padStart(2, '0');
-      this.ui.hudTimer.textContent = `${m}:${s}`;
-    } else {
-      this.ui.hudTimer.textContent = '00:00';
-    }
-    this.ui.hudHold.textContent = `HOLD: 0.0 / ${level.holdDuration.toFixed(1)}s`;
-    this.ui.tutorialBanner.classList.toggle('hidden', level.id !== 1);
-
-    // Animated level transition banner
-    this.ui.transitionTitle.textContent = `LEVEL ${level.id}`;
-    this.ui.transitionSub.textContent = `${level.name} • ${level.diff}`;
-    this.ui.levelTransition.classList.remove('hidden');
-    clearTimeout(this._transitionTimer);
-    this._transitionTimer = setTimeout(() => {
-      this.ui.levelTransition.classList.add('hidden');
-    }, 1300);
-
-    this.setState(GameState.PLAYING);
   }
 
-  _update(dt) {
-    if (this.state !== GameState.PLAYING) return;
+  const tilt = this.draggedWeight ? 0 : this.input.getTiltInput();
+  this.physics.step(this.sim, tilt, dt, cx, cy);
+  this.sim.screenShake = Math.max(0, (this.sim.screenShake || 0) - dt * 24);
+  this._updateObstacles(cx, cy);
+  this._updatePendulums(cx, cy);
+  this._updateRotatingPlatforms(cx, cy, dt);
+  this._updateFallingWeights(dt);
+  this._updateBalanceDetection(dt);
+}
 
-    this.elapsed += dt;
-    const { level } = this.sim;
-    if (level.timeLimit > 0) {
-      const remaining = Math.max(0, level.timeLimit - this.elapsed);
-      const mins = String(Math.floor(remaining / 60)).padStart(2, '0');
-      const secs = String(Math.floor(remaining % 60)).padStart(2, '0');
-      this.ui.hudTimer.textContent = `${mins}:${secs}`;
-      this.ui.hudTimer.classList.toggle('timer-low', remaining <= 30);
-      if (remaining <= 0) {
-        this.sound.playFail();
-        this.ui.gameOverReason.textContent = 'Time expired!';
-        this.ui.gameOverScore.textContent = `FINAL SCORE: ${Math.floor(this.sim.score)}`;
-        this.setState(GameState.GAME_OVER);
-        return;
-      }
-    } else {
-      const mins = String(Math.floor(this.elapsed / 60)).padStart(2, '0');
-      const secs = String(Math.floor(this.elapsed % 60)).padStart(2, '0');
-      this.ui.hudTimer.textContent = `${mins}:${secs}`;
-    }
+_updateRotatingPlatforms(cx, cy, dt) {
+  const platforms = this.sim.rotatingPlatforms;
+  if (!platforms || platforms.length === 0) return;
 
-    const cx = this.renderer.width / 2;
-    const cy = this.renderer.height * 0.58;
+  for (const rp of platforms) {
+    rp.angle += rp.angularSpeed * dt;
+    rp.x = rp.baseX + Math.sin(this.elapsed * rp.swaySpeed) * rp.swayRange;
+    rp.y = rp.baseY;
 
-    // Smooth movement interpolation & snapping preview for dragged weight
-    if (this.draggedWeight) {
-      const w = this.draggedWeight;
-      const lerpFactor = Math.min(1, dt * 18);
-      w.x += (this.dragTarget.x - w.x) * lerpFactor;
-      w.y += (this.dragTarget.y - w.y) * lerpFactor;
+    const rx = cx + rp.x;
+    const ry = cy + rp.y;
+    const cos = Math.cos(rp.angle);
+    const sin = Math.sin(rp.angle);
 
-      const cos = Math.cos(this.sim.beamAngle);
-      const sin = Math.sin(this.sim.beamAngle);
-      const dx = w.x - cx;
-      const dy = w.y - cy;
+    for (const w of this.sim.weights) {
+      const pos = this._getWeightWorldPos(w);
+      const dx = pos.x - rx;
+      const dy = pos.y - ry;
       const localX = dx * cos + dy * sin;
       const localY = -dx * sin + dy * cos;
 
-      const halfW = this.sim.level.beamWidth / 2 - w.type.radius;
-      const snapStep = 12;
-      const snappedX = Math.round(localX / snapStep) * snapStep;
-      const validX = Math.abs(snappedX) <= halfW;
-      const validY = localY >= -140 && localY <= 24;
+      if (Math.abs(localX) <= rp.w / 2 + w.type.radius && Math.abs(localY) <= rp.h / 2 + w.type.radius) {
+        const pushDir = localX >= 0 ? 1 : -1;
+        if (w.onBeam) {
+          w.beamVel += pushDir * 120;
+        } else {
+          w.vx += cos * pushDir * 110;
+          w.vy = -140;
+        }
+        w.squash = 0.45;
+        this.physics._spawnImpact(this.sim, pos.x, pos.y, '#38bdf8');
+        this.sound.playTone(320, 0.07, 'sine', 0.05);
+      }
+    }
+  }
+}
 
-      this.sim.placementPreview = {
-        active: validY,
-        valid: validX && validY,
-        snapX: Math.max(-halfW, Math.min(halfW, snappedX)),
-        localY,
-        radius: w.type.radius,
-      };
+_updatePendulums(cx, cy) {
+  const pendulums = this.sim.pendulums;
+  if (!pendulums || pendulums.length === 0) return;
+
+  for (const p of pendulums) {
+    p.angle = p.amplitude * Math.sin(this.elapsed * p.freq + p.phase);
+    const bx = cx + p.pivotX + Math.sin(p.angle) * p.length;
+    const by = cy + p.pivotY + Math.cos(p.angle) * p.length;
+
+    for (const w of this.sim.weights) {
+      const pos = this._getWeightWorldPos(w);
+      const dist = Math.hypot(pos.x - bx, pos.y - by);
+      if (dist < p.radius + w.type.radius) {
+        const pushDir = pos.x >= bx ? 1 : -1;
+        if (w.onBeam) {
+          w.beamVel += pushDir * 175;
+        } else {
+          w.vx += pushDir * 175;
+          w.vy = -130;
+        }
+        w.squash = 0.6;
+        this.sim.screenShake = Math.min(8, (this.sim.screenShake || 0) + 3.5);
+        this.physics._spawnImpact(this.sim, pos.x, pos.y, '#f43f5e');
+        this.sound.playTone(220, 0.09, 'sawtooth', 0.06);
+      }
+    }
+  }
+}
+
+_updateFallingWeights(dt) {
+  if (this.sim.level.id !== 4 && this.sim.level.id !== 6) return;
+  if (this.sim.weights.length >= 7) return;
+
+  this.sim.fallTimer += dt;
+  if (this.sim.fallTimer >= 3.2) {
+    this.sim.fallTimer = 0;
+    const pattern = [
+      { type: 'brass', offset: -110 },
+      { type: 'steel', offset: 105 },
+      { type: 'cobalt', offset: -65 },
+      { type: 'iron', offset: 75 },
+    ];
+    const next = pattern[this.sim.fallIndex % pattern.length];
+    this.sim.fallIndex += 1;
+    this.spawnWeight(next.type, next.offset);
+  }
+}
+
+_updateObstacles(cx, cy) {
+  const obstacles = this.sim.obstacles;
+  if (!obstacles || obstacles.length === 0) return;
+
+  for (const obs of obstacles) {
+    if (obs.pattern === 'horizontal') {
+      obs.x = obs.baseX + Math.sin(this.elapsed * obs.speed + obs.phase) * obs.range;
+      obs.y = obs.baseY;
+    } else if (obs.pattern === 'vertical') {
+      obs.x = obs.baseX;
+      obs.y = obs.baseY + Math.sin(this.elapsed * obs.speed + obs.phase) * obs.range;
     }
 
-    const tilt = this.draggedWeight ? 0 : this.input.getTiltInput();
-    this.physics.step(this.sim, tilt, dt, cx, cy);
-    this.sim.screenShake = Math.max(0, (this.sim.screenShake || 0) - dt * 24);
-    this._updateObstacles(cx, cy);
-    this._updatePendulums(cx, cy);
-    this._updateRotatingPlatforms(cx, cy, dt);
-    this._updateFallingWeights(dt);
-    this._updateBalanceDetection(dt);
+    const ox = cx + obs.x;
+    const oy = cy + obs.y;
+
+    for (const w of this.sim.weights) {
+      const pos = this._getWeightWorldPos(w);
+      const halfW = obs.w / 2 + w.type.radius;
+      const halfH = obs.h / 2 + w.type.radius;
+
+      if (Math.abs(pos.x - ox) < halfW && Math.abs(pos.y - oy) < halfH) {
+        const pushDir = pos.x >= ox ? 1 : -1;
+        if (w.onBeam) {
+          w.beamVel += pushDir * 140;
+        } else {
+          w.vx += pushDir * 140;
+          w.vy = -120;
+        }
+        w.squash = 0.5;
+        this.physics._spawnImpact(this.sim, pos.x, pos.y, '#f43f5e');
+        this.sound.playTone(260, 0.08, 'sawtooth', 0.05);
+      }
+    }
+  }
+}
+
+_updateBalanceDetection(dt) {
+  const { level, beamAngle, angularVel } = this.sim;
+  const angleRatio = Math.min(1, Math.abs(beamAngle) / level.maxTilt);
+  const pct = Math.round(angleRatio * 100);
+  const needlePct = 50 + (beamAngle / level.maxTilt) * 48;
+  this.ui.balanceNeedle.style.left = `${Math.max(2, Math.min(98, needlePct))}%`;
+
+  let status = 'SAFE';
+  let color = '#34d399';
+  if (angleRatio >= (level.critRatio || 0.8)) {
+    status = 'CRITICAL';
+    color = '#fb7185';
+  } else if (angleRatio >= (level.safeRatio || 0.45)) {
+    status = 'WARNING';
+    color = '#fbbf24';
   }
 
-  _updateRotatingPlatforms(cx, cy, dt) {
-    const platforms = this.sim.rotatingPlatforms;
-    if (!platforms || platforms.length === 0) return;
+  this.sim.balanceStatus = status;
+  this.ui.balanceFill.style.width = `${Math.max(6, pct)}%`;
+  this.ui.balanceFill.style.backgroundColor = color;
+  this.ui.balanceStatus.textContent = status;
+  this.ui.balanceStatus.className = `status-badge status-${status.toLowerCase()}`;
 
-    for (const rp of platforms) {
-      rp.angle += rp.angularSpeed * dt;
-      rp.x = rp.baseX + Math.sin(this.elapsed * rp.swaySpeed) * rp.swayRange;
-      rp.y = rp.baseY;
-
-      const rx = cx + rp.x;
-      const ry = cy + rp.y;
-      const cos = Math.cos(rp.angle);
-      const sin = Math.sin(rp.angle);
-
-      for (const w of this.sim.weights) {
-        const pos = this._getWeightWorldPos(w);
-        const dx = pos.x - rx;
-        const dy = pos.y - ry;
-        const localX = dx * cos + dy * sin;
-        const localY = -dx * sin + dy * cos;
-
-        if (Math.abs(localX) <= rp.w / 2 + w.type.radius && Math.abs(localY) <= rp.h / 2 + w.type.radius) {
-          const pushDir = localX >= 0 ? 1 : -1;
-          if (w.onBeam) {
-            w.beamVel += pushDir * 120;
-          } else {
-            w.vx += cos * pushDir * 110;
-            w.vy = -140;
-          }
-          w.squash = 0.45;
-          this.physics._spawnImpact(this.sim, pos.x, pos.y, '#38bdf8');
-          this.sound.playTone(320, 0.07, 'sine', 0.05);
+  // Beam vibration & sound feedback
+  if (status === 'CRITICAL') {
+    this.sim.vibrationOffset = (Math.random() - 0.5) * 4.5;
+    this.sim.criticalTimer += dt;
+    this.sound.playWarning(this.elapsed);
+    if (this.sim.criticalTimer >= 2.0) {
+      this.sound.playFail();
+      this.ui.gameOverReason.textContent = 'Beam exceeded permitted angle.';
+      this.ui.gameOverScore.textContent = `FINAL SCORE: ${Math.floor(this.sim.score)}`;
+      this.setState(GameState.GAME_OVER);
+    }
+  } else if (status === 'WARNING') {
+    this.sim.vibrationOffset = (Math.random() - 0.5) * 1.5;
+    this.sim.criticalTimer = Math.max(0, this.sim.criticalTimer - dt * 0.5);
+  } else {
+    this.sim.vibrationOffset = 0;
+    this.sim.criticalTimer = Math.max(0, this.sim.criticalTimer - dt);
+    // Reward stable balancing, combo multiplier & track win hold duration
+    if (Math.abs(angularVel) < 0.25 && this.sim.weights.some((w) => w.onBeam)) {
+      const accuracy = Math.max(0.2, 1 - angleRatio);
+      this.sim.comboTimer += dt;
+      this.sim.combo = Math.min(5, 1 + Math.floor(this.sim.comboTimer / 2.5));
+      this.sim.score += dt * 20 * accuracy * this.sim.combo;
+      this.sim.holdTimer += dt;
+      this.sim.rewardTimer += dt;
+      if (this.sim.rewardTimer >= 3.0) {
+        this.sim.rewardTimer = 0;
+        this.sound.playReward();
+      }
+      if (this.sim.holdTimer >= level.holdDuration) {
+        this.sim.score += 250 * level.id;
+        const stars = this.sim.criticalTimer === 0 ? 3 : this.sim.criticalTimer < 1.0 ? 2 : 1;
+        this.sound.playReward();
+        const cx = this.renderer.width / 2;
+        const cy = this.renderer.height * 0.45;
+        for (let i = 0; i < 28; i++) {
+          this.physics._spawnImpact(this.sim, cx + (Math.random() - 0.5) * 200, cy, i % 2 === 0 ? '#fbbf24' : '#38bdf8');
+        }
+        this.levelManager.markCompleted(level.id, this.sim.score, stars);
+        if (level.id === LEVELS.length) {
+          this.ui.champScore.textContent = `FINAL SCORE: ${Math.floor(this.sim.score)} (${'★'.repeat(stars)})`;
+          this.setState(GameState.CHAMPIONSHIP);
+        } else {
+          this.ui.completeScore.textContent = `SCORE: ${Math.floor(this.sim.score)} • ${'★'.repeat(stars)}`;
+          this.setState(GameState.LEVEL_COMPLETE);
         }
       }
     }
+  } else {
+    this.sim.combo = 1;
+    this.sim.comboTimer = 0;
   }
 
-  _updatePendulums(cx, cy) {
-    const pendulums = this.sim.pendulums;
-    if (!pendulums || pendulums.length === 0) return;
+  // Animated score counting
+  this.sim.displayScore += (this.sim.score - this.sim.displayScore) * Math.min(1, dt * 12);
+  const holdPct = Math.min(100, (this.sim.holdTimer / level.holdDuration) * 100);
+  const angleDeg = (beamAngle * (180 / Math.PI)).toFixed(1);
+  const balancePct = Math.max(0, Math.round((1 - angleRatio) * 100));
 
-    for (const p of pendulums) {
-      p.angle = p.amplitude * Math.sin(this.elapsed * p.freq + p.phase);
-      const bx = cx + p.pivotX + Math.sin(p.angle) * p.length;
-      const by = cy + p.pivotY + Math.cos(p.angle) * p.length;
+  this.ui.holdFill.style.width = `${holdPct}%`;
+  this.ui.hudAngle.textContent = `${beamAngle >= 0 ? '+' : ''}${angleDeg}°`;
+  this.ui.hudBalancePct.textContent = `${balancePct}%`;
+  this.ui.hudWeights.textContent = `W: ${this.sim.weights.length}`;
+  this.ui.hudHold.textContent = `HOLD: ${Math.min(level.holdDuration, this.sim.holdTimer).toFixed(1)} / ${level.holdDuration.toFixed(1)}s`;
+  this.ui.hudScore.textContent = `SCORE: ${Math.round(this.sim.displayScore)}${this.sim.combo > 1 ? ` (${this.sim.combo}x)` : ''}`;
+}
 
-      for (const w of this.sim.weights) {
-        const pos = this._getWeightWorldPos(w);
-        const dist = Math.hypot(pos.x - bx, pos.y - by);
-        if (dist < p.radius + w.type.radius) {
-          const pushDir = pos.x >= bx ? 1 : -1;
-          if (w.onBeam) {
-            w.beamVel += pushDir * 175;
-          } else {
-            w.vx += pushDir * 175;
-            w.vy = -130;
-          }
-          w.squash = 0.6;
-          this.sim.screenShake = Math.min(8, (this.sim.screenShake || 0) + 3.5);
-          this.physics._spawnImpact(this.sim, pos.x, pos.y, '#f43f5e');
-          this.sound.playTone(220, 0.09, 'sawtooth', 0.06);
-        }
-      }
-    }
-  }
+_loop(timestamp) {
+  const dt = Math.min(0.05, (timestamp - this.lastTime) / 1000 || 0);
+  this.lastTime = timestamp;
 
-  _updateFallingWeights(dt) {
-    if (this.sim.level.id !== 4 && this.sim.level.id !== 6) return;
-    if (this.sim.weights.length >= 7) return;
+  this._update(dt);
+  this.renderer.drawScene(this.sim, timestamp / 1000);
 
-    this.sim.fallTimer += dt;
-    if (this.sim.fallTimer >= 3.2) {
-      this.sim.fallTimer = 0;
-      const pattern = [
-        { type: 'brass', offset: -110 },
-        { type: 'steel', offset: 105 },
-        { type: 'cobalt', offset: -65 },
-        { type: 'iron', offset: 75 },
-      ];
-      const next = pattern[this.sim.fallIndex % pattern.length];
-      this.sim.fallIndex += 1;
-      this.spawnWeight(next.type, next.offset);
-    }
-  }
-
-  _updateObstacles(cx, cy) {
-    const obstacles = this.sim.obstacles;
-    if (!obstacles || obstacles.length === 0) return;
-
-    for (const obs of obstacles) {
-      if (obs.pattern === 'horizontal') {
-        obs.x = obs.baseX + Math.sin(this.elapsed * obs.speed + obs.phase) * obs.range;
-        obs.y = obs.baseY;
-      } else if (obs.pattern === 'vertical') {
-        obs.x = obs.baseX;
-        obs.y = obs.baseY + Math.sin(this.elapsed * obs.speed + obs.phase) * obs.range;
-      }
-
-      const ox = cx + obs.x;
-      const oy = cy + obs.y;
-
-      for (const w of this.sim.weights) {
-        const pos = this._getWeightWorldPos(w);
-        const halfW = obs.w / 2 + w.type.radius;
-        const halfH = obs.h / 2 + w.type.radius;
-
-        if (Math.abs(pos.x - ox) < halfW && Math.abs(pos.y - oy) < halfH) {
-          const pushDir = pos.x >= ox ? 1 : -1;
-          if (w.onBeam) {
-            w.beamVel += pushDir * 140;
-          } else {
-            w.vx += pushDir * 140;
-            w.vy = -120;
-          }
-          w.squash = 0.5;
-          this.physics._spawnImpact(this.sim, pos.x, pos.y, '#f43f5e');
-          this.sound.playTone(260, 0.08, 'sawtooth', 0.05);
-        }
-      }
-    }
-  }
-
-  _updateBalanceDetection(dt) {
-    const { level, beamAngle, angularVel } = this.sim;
-    const angleRatio = Math.min(1, Math.abs(beamAngle) / level.maxTilt);
-    const pct = Math.round(angleRatio * 100);
-    const needlePct = 50 + (beamAngle / level.maxTilt) * 48;
-    this.ui.balanceNeedle.style.left = `${Math.max(2, Math.min(98, needlePct))}%`;
-
-    let status = 'SAFE';
-    let color = '#34d399';
-    if (angleRatio >= (level.critRatio || 0.8)) {
-      status = 'CRITICAL';
-      color = '#fb7185';
-    } else if (angleRatio >= (level.safeRatio || 0.45)) {
-      status = 'WARNING';
-      color = '#fbbf24';
-    }
-
-    this.sim.balanceStatus = status;
-    this.ui.balanceFill.style.width = `${Math.max(6, pct)}%`;
-    this.ui.balanceFill.style.backgroundColor = color;
-    this.ui.balanceStatus.textContent = status;
-    this.ui.balanceStatus.className = `status-badge status-${status.toLowerCase()}`;
-
-    // Beam vibration & sound feedback
-    if (status === 'CRITICAL') {
-      this.sim.vibrationOffset = (Math.random() - 0.5) * 4.5;
-      this.sim.criticalTimer += dt;
-      this.sound.playWarning(this.elapsed);
-      if (this.sim.criticalTimer >= 2.0) {
-        this.sound.playFail();
-        this.ui.gameOverReason.textContent = 'Beam exceeded permitted angle.';
-        this.ui.gameOverScore.textContent = `FINAL SCORE: ${Math.floor(this.sim.score)}`;
-        this.setState(GameState.GAME_OVER);
-      }
-    } else if (status === 'WARNING') {
-      this.sim.vibrationOffset = (Math.random() - 0.5) * 1.5;
-      this.sim.criticalTimer = Math.max(0, this.sim.criticalTimer - dt * 0.5);
-    } else {
-      this.sim.vibrationOffset = 0;
-      this.sim.criticalTimer = Math.max(0, this.sim.criticalTimer - dt);
-      // Reward stable balancing, combo multiplier & track win hold duration
-      if (Math.abs(angularVel) < 0.25 && this.sim.weights.some((w) => w.onBeam)) {
-        const accuracy = Math.max(0.2, 1 - angleRatio);
-        this.sim.comboTimer += dt;
-        this.sim.combo = Math.min(5, 1 + Math.floor(this.sim.comboTimer / 2.5));
-        this.sim.score += dt * 20 * accuracy * this.sim.combo;
-        this.sim.holdTimer += dt;
-        this.sim.rewardTimer += dt;
-        if (this.sim.rewardTimer >= 3.0) {
-          this.sim.rewardTimer = 0;
-          this.sound.playReward();
-        }
-        if (this.sim.holdTimer >= level.holdDuration) {
-          this.sim.score += 250 * level.id;
-          const stars = this.sim.criticalTimer === 0 ? 3 : this.sim.criticalTimer < 1.0 ? 2 : 1;
-          this.sound.playReward();
-          const cx = this.renderer.width / 2;
-          const cy = this.renderer.height * 0.45;
-          for (let i = 0; i < 28; i++) {
-            this.physics._spawnImpact(this.sim, cx + (Math.random() - 0.5) * 200, cy, i % 2 === 0 ? '#fbbf24' : '#38bdf8');
-          }
-          this.levelManager.markCompleted(level.id, this.sim.score, stars);
-          if (level.id === LEVELS.length) {
-            this.ui.champScore.textContent = `FINAL SCORE: ${Math.floor(this.sim.score)} (${'★'.repeat(stars)})`;
-            this.setState(GameState.CHAMPIONSHIP);
-          } else {
-            this.ui.completeScore.textContent = `SCORE: ${Math.floor(this.sim.score)} • ${'★'.repeat(stars)}`;
-            this.setState(GameState.LEVEL_COMPLETE);
-          }
-        }
-      }
-    } else {
-      this.sim.combo = 1;
-      this.sim.comboTimer = 0;
-    }
-
-    // Animated score counting
-    this.sim.displayScore += (this.sim.score - this.sim.displayScore) * Math.min(1, dt * 12);
-    const holdPct = Math.min(100, (this.sim.holdTimer / level.holdDuration) * 100);
-    const angleDeg = (beamAngle * (180 / Math.PI)).toFixed(1);
-    const balancePct = Math.max(0, Math.round((1 - angleRatio) * 100));
-
-    this.ui.holdFill.style.width = `${holdPct}%`;
-    this.ui.hudAngle.textContent = `${beamAngle >= 0 ? '+' : ''}${angleDeg}°`;
-    this.ui.hudBalancePct.textContent = `${balancePct}%`;
-    this.ui.hudWeights.textContent = `W: ${this.sim.weights.length}`;
-    this.ui.hudHold.textContent = `HOLD: ${Math.min(level.holdDuration, this.sim.holdTimer).toFixed(1)} / ${level.holdDuration.toFixed(1)}s`;
-    this.ui.hudScore.textContent = `SCORE: ${Math.round(this.sim.displayScore)}${this.sim.combo > 1 ? ` (${this.sim.combo}x)` : ''}`;
-  }
-
-  _loop(timestamp) {
-    const dt = Math.min(0.05, (timestamp - this.lastTime) / 1000 || 0);
-    this.lastTime = timestamp;
-
-    this._update(dt);
-    this.renderer.drawScene(this.sim, timestamp / 1000);
-
-    requestAnimationFrame((t) => this._loop(t));
-  }
+  requestAnimationFrame((t) => this._loop(t));
+}
 }
 
 if (document.readyState === 'loading') {
