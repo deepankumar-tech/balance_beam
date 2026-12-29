@@ -530,8 +530,11 @@ class Renderer {
     if (!state.level) return;
 
     const { width, height } = this;
-    const cx = width / 2;
-    const cy = height * 0.58;
+    const shake = state.screenShake || 0;
+    const sx = shake > 0 ? (Math.random() - 0.5) * shake * 2 : 0;
+    const sy = shake > 0 ? (Math.random() - 0.5) * shake * 2 : 0;
+    const cx = width / 2 + sx;
+    const cy = height * 0.58 + sy;
 
     this._drawGroundPlatform(cx, cy);
     this._drawMetallicPivot(cx, cy);
@@ -789,6 +792,7 @@ class PhysicsEngine {
           w.beamX = Math.max(-halfW + w.type.radius, Math.min(halfW - w.type.radius, localX));
           w.beamVel = w.vx * cos + w.vy * sin;
           w.squash = Math.min(1, w.vy / 450);
+          sim.screenShake = Math.min(8, (sim.screenShake || 0) + (w.type.mass * w.vy) / 350);
           this._spawnImpact(sim, w.x, w.y + w.type.radius, w.type.colorTop);
         } else if (w.y + w.type.radius >= benchY) {
           w.y = benchY - w.type.radius;
@@ -1049,6 +1053,9 @@ class Game {
       score: 0,
       rewardTimer: 0,
       vibrationOffset: 0,
+      screenShake: 0,
+      fallTimer: 0,
+      fallIndex: 0,
       weights: [],
       obstacles: [],
       impactParticles: [],
@@ -1141,8 +1148,29 @@ class Game {
 
     const tilt = this.draggedWeight ? 0 : this.input.getTiltInput();
     this.physics.step(this.sim, tilt, dt, cx, cy);
+    this.sim.screenShake = Math.max(0, (this.sim.screenShake || 0) - dt * 24);
     this._updateObstacles(cx, cy);
+    this._updateFallingWeights(dt);
     this._updateBalanceDetection(dt);
+  }
+
+  _updateFallingWeights(dt) {
+    if (this.sim.level.id !== 4) return;
+    if (this.sim.weights.length >= 7) return;
+
+    this.sim.fallTimer += dt;
+    if (this.sim.fallTimer >= 3.2) {
+      this.sim.fallTimer = 0;
+      const pattern = [
+        { type: 'brass', offset: -110 },
+        { type: 'steel', offset: 105 },
+        { type: 'cobalt', offset: -65 },
+        { type: 'iron', offset: 75 },
+      ];
+      const next = pattern[this.sim.fallIndex % pattern.length];
+      this.sim.fallIndex += 1;
+      this.spawnWeight(next.type, next.offset);
+    }
   }
 
   _updateObstacles(cx, cy) {
