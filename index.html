@@ -1,18 +1,20 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>BALANCE BEAM</title>
   <link rel="stylesheet" href="style.css" />
 </head>
+
 <body>
   <div id="game-container">
     <!-- Responsive HTML5 Canvas -->
     <canvas id="game-canvas" aria-label="Balance Beam Game Canvas"></canvas>
 
     <!-- Animated Loading Screen -->
-    <div id="loading-screen" class="overlay active" role="status" aria-live="polite">
+    <div id="loading-screen" class="overlay" role="status" aria-live="polite">
       <div class="loader-content">
         <div class="beam-loader" aria-hidden="true">
           <div class="loader-ball"></div>
@@ -29,7 +31,7 @@
     </div>
 
     <!-- Main Menu Overlay -->
-    <div id="menu-screen" class="overlay">
+    <div id="menu-screen" class="overlay active">
       <div class="panel menu-panel">
         <h1 class="game-title">BALANCE <span>BEAM</span></h1>
         <p class="tagline">Master gravity, momentum, and precision across 6 trials.</p>
@@ -53,10 +55,12 @@
       <div class="panel">
         <h2>HOW TO PLAY</h2>
         <p class="tagline" style="text-align: left; margin-bottom: 18px;">
-          • <strong>Tilt Beam:</strong> Use <kbd>A</kbd>/<kbd>D</kbd>, <kbd>←</kbd>/<kbd>→</kbd>, or move your mouse.<br />
+          • <strong>Tilt Beam:</strong> Use <kbd>A</kbd>/<kbd>D</kbd>, <kbd>←</kbd>/<kbd>→</kbd>, or move your
+          mouse.<br />
           • <strong>Move Weights:</strong> Click/touch and drag weights along the beam.<br />
           • <strong>Win:</strong> Keep the beam in the <strong>SAFE</strong> zone for the required hold duration.<br />
-          • <strong>Avoid:</strong> Moving blockers, pendulums, and staying in the <strong>CRITICAL</strong> zone for 2s.
+          • <strong>Avoid:</strong> Moving blockers, pendulums, and staying in the <strong>CRITICAL</strong> zone for
+          2s.
         </p>
         <button id="btn-back-instructions" class="btn btn-secondary">BACK</button>
       </div>
@@ -69,7 +73,8 @@
         <div class="menu-actions" style="margin-bottom: 18px;">
           <button id="btn-settings-bgm" class="btn btn-secondary">MUSIC: OFF</button>
           <button id="btn-settings-mute" class="btn btn-secondary">SOUND: ON</button>
-          <button id="btn-reset-progress" class="btn btn-secondary" style="color: var(--danger);">RESET PROGRESS</button>
+          <button id="btn-reset-progress" class="btn btn-secondary" style="color: var(--danger);">RESET
+            PROGRESS</button>
         </div>
         <button id="btn-back-settings" class="btn btn-primary">BACK</button>
       </div>
@@ -129,7 +134,8 @@
       <div class="hud-right">
         <button id="btn-bgm" class="btn-icon muted" title="Toggle Background Music" aria-label="Toggle Music">♪</button>
         <button id="btn-mute" class="btn-icon" title="Mute / Unmute Audio" aria-label="Mute">🔊</button>
-        <input id="volume-slider" class="volume-slider" type="range" min="0" max="1" step="0.05" value="0.7" aria-label="Master Volume" />
+        <input id="volume-slider" class="volume-slider" type="range" min="0" max="1" step="0.05" value="0.7"
+          aria-label="Master Volume" />
         <button id="btn-pause" class="btn-icon" title="Pause (P / Esc)" aria-label="Pause">❚❚</button>
       </div>
       <div id="weight-tray" class="weight-tray" aria-label="Spawn Weights">
@@ -201,4 +207,5 @@
 
   <script src="game.js"></script>
 </body>
+
 </html>
