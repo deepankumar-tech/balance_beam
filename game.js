@@ -441,6 +441,82 @@ class LevelManager {
 }
 
 /**
+ * Realistic Delta-Time Balance Beam Physics Engine
+ */
+class PhysicsEngine {
+  constructor() {
+    this.beamMass = 4.0;       // kg
+    this.ballMass = 1.5;       // kg
+    this.pixelsPerMeter = 100; // 100px = 1m
+    this.maxSubStep = 1 / 120; // Fixed max sub-step for stability
+  }
+
+  step(sim, tiltInput, dt) {
+    const clampedDt = Math.min(dt, 0.05);
+    const steps = Math.max(1, Math.ceil(clampedDt / this.maxSubStep));
+    const subDt = clampedDt / steps;
+
+    for (let i = 0; i < steps; i++) {
+      this._integrate(sim, tiltInput, subDt);
+    }
+  }
+
+  _integrate(sim, tiltInput, dt) {
+    const { level } = sim;
+    const g = level.gravity / this.pixelsPerMeter; // m/s^2
+    const beamLengthM = level.beamWidth / this.pixelsPerMeter;
+    const r = sim.ballX / this.pixelsPerMeter; // distance from pivot in meters
+
+    // Moment of inertia: I = (1/12)*M*L^2 + m*r^2
+    const inertiaBeam = (1 / 12) * this.beamMass * beamLengthM * beamLengthM;
+    const inertiaBall = this.ballMass * r * r;
+    const totalInertia = Math.max(0.05, inertiaBeam + inertiaBall);
+
+    // Gravitational torque from ball: tau = m * g * r * cos(theta)
+    const ballTorque = this.ballMass * g * r * Math.cos(sim.beamAngle);
+
+    // Player control torque + subtle spring restoring torque for realistic equilibrium
+    const playerTorque = tiltInput * 9.5;
+    const restoringTorque = -Math.sin(sim.beamAngle) * 3.2;
+    const angularDamping = -sim.angularVel * 2.6;
+
+    const netTorque = ballTorque + playerTorque + restoringTorque + angularDamping;
+    const angularAccel = netTorque / totalInertia;
+
+    sim.angularVel += angularAccel * dt;
+    sim.beamAngle += sim.angularVel * dt;
+
+    // Clamp beam angle to level's maxTilt and zero out outward velocity
+    if (sim.beamAngle > level.maxTilt) {
+      sim.beamAngle = level.maxTilt;
+      if (sim.angularVel > 0) sim.angularVel = 0;
+    } else if (sim.beamAngle < -level.maxTilt) {
+      sim.beamAngle = -level.maxTilt;
+      if (sim.angularVel < 0) sim.angularVel = 0;
+    }
+
+    // Linear acceleration along the tilted beam: a = g * sin(theta) + wind
+    const linearAccelPx = Math.sin(sim.beamAngle) * level.gravity + level.wind;
+    sim.ballVel += linearAccelPx * dt;
+
+    // Frame-rate independent surface friction
+    const frictionFactor = Math.pow(level.friction, dt * 60);
+    sim.ballVel *= frictionFactor;
+    sim.ballX += sim.ballVel * dt;
+
+    // Keep ball within beam bounds with damped bounce
+    const limit = level.beamWidth / 2 - 16;
+    if (sim.ballX > limit) {
+      sim.ballX = limit;
+      sim.ballVel *= -0.35;
+    } else if (sim.ballX < -limit) {
+      sim.ballX = -limit;
+      sim.ballVel *= -0.35;
+    }
+  }
+}
+
+/**
  * Main Game Controller & requestAnimationFrame Loop
  */
 class Game {
@@ -448,6 +524,7 @@ class Game {
     this.canvas = document.getElementById('game-canvas');
     this.renderer = new Renderer(this.canvas);
     this.input = new InputManager(this.canvas);
+    this.physics = new PhysicsEngine();
 
     this.ui = {
       loading: document.getElementById('loading-screen'),
@@ -475,6 +552,7 @@ class Game {
     this.sim = {
       level: LEVELS[0],
       beamAngle: 0,
+      angularVel: 0,
       ballX: 0,
       ballVel: 0,
     };
@@ -534,6 +612,7 @@ class Game {
     this.sim = {
       level,
       beamAngle: 0,
+      angularVel: 0,
       ballX: 0,
       ballVel: 0,
     };
@@ -552,24 +631,7 @@ class Game {
     const secs = String(Math.floor(this.elapsed % 60)).padStart(2, '0');
     this.ui.hudTimer.textContent = `${mins}:${secs}`;
 
-    const { level } = this.sim;
-    const targetAngle = this.input.getTiltInput() * level.maxTilt;
-    this.sim.beamAngle += (targetAngle - this.sim.beamAngle) * Math.min(1, dt * 8);
-
-    // Basic beam physics foundation
-    const accel = Math.sin(this.sim.beamAngle) * level.gravity + level.wind;
-    this.sim.ballVel = (this.sim.ballVel + accel * dt) * level.friction;
-    this.sim.ballX += this.sim.ballVel * dt;
-
-    // Keep ball within beam bounds for Phase 1
-    const limit = level.beamWidth / 2 - 16;
-    if (this.sim.ballX > limit) {
-      this.sim.ballX = limit;
-      this.sim.ballVel *= -0.4;
-    } else if (this.sim.ballX < -limit) {
-      this.sim.ballX = -limit;
-      this.sim.ballVel *= -0.4;
-    }
+    this.physics.step(this.sim, this.input.getTiltInput(), dt);
   }
 
   _loop(timestamp) {
