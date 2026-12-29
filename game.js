@@ -15,27 +15,76 @@ const GameState = Object.freeze({
 });
 
 /**
- * Web Audio API Sound Feedback
+ * Web Audio API Sound & Ambient Music System
  */
 class SoundManager {
   constructor() {
     this.ctx = null;
+    this.masterGain = null;
+    this.bgmGain = null;
+    this.bgmOsc = null;
+    this.muted = false;
+    this.volume = 0.7;
+    this.bgmEnabled = false;
     this.lastBeep = 0;
+    this.lastRotate = 0;
   }
 
   _ensureCtx() {
     if (!this.ctx) {
       const AudioCtx = window.AudioContext || window.webkitAudioContext;
-      if (AudioCtx) this.ctx = new AudioCtx();
+      if (AudioCtx) {
+        this.ctx = new AudioCtx();
+        this.masterGain = this.ctx.createGain();
+        this.masterGain.gain.value = this.muted ? 0 : this.volume;
+        this.masterGain.connect(this.ctx.destination);
+      }
     }
     if (this.ctx && this.ctx.state === 'suspended') {
       this.ctx.resume();
     }
   }
 
+  setVolume(val) {
+    this.volume = Math.max(0, Math.min(1, val));
+    if (this.masterGain) {
+      this.masterGain.gain.value = this.muted ? 0 : this.volume;
+    }
+  }
+
+  toggleMute() {
+    this.muted = !this.muted;
+    if (this.masterGain) {
+      this.masterGain.gain.value = this.muted ? 0 : this.volume;
+    }
+    return this.muted;
+  }
+
+  toggleBGM() {
+    this._ensureCtx();
+    this.bgmEnabled = !this.bgmEnabled;
+    if (this.bgmEnabled && this.ctx) {
+      if (!this.bgmOsc) {
+        this.bgmGain = this.ctx.createGain();
+        this.bgmGain.gain.value = 0.035;
+        this.bgmOsc = this.ctx.createOscillator();
+        this.bgmOsc.type = 'sine';
+        this.bgmOsc.frequency.value = 110;
+        this.bgmOsc.connect(this.bgmGain);
+        this.bgmGain.connect(this.masterGain);
+        this.bgmOsc.start();
+      } else {
+        this.bgmGain.gain.value = 0.035;
+      }
+    } else if (this.bgmGain) {
+      this.bgmGain.gain.value = 0;
+    }
+    return this.bgmEnabled;
+  }
+
   playTone(freq, duration = 0.1, type = 'sine', volume = 0.08) {
     this._ensureCtx();
-    if (!this.ctx) return;
+    if (!this.ctx || !this.masterGain || this.muted) return;
     const osc = this.ctx.createOscillator();
     const gain = this.ctx.createGain();
     osc.type = type;
@@ -43,9 +92,19 @@ class SoundManager {
     gain.gain.setValueAtTime(volume, this.ctx.currentTime);
     gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + duration);
     osc.connect(gain);
-    gain.connect(this.ctx.destination);
+    gain.connect(this.masterGain);
     osc.start();
     osc.stop(this.ctx.currentTime + duration);
+  }
+
+  playPickup() { this.playTone(520, 0.06, 'sine', 0.06); }
+  playCollision() { this.playTone(190, 0.09, 'triangle', 0.08); }
+  playFallSpawn() { this.playTone(380, 0.12, 'sine', 0.04); }
+
+  playRotateTick(now) {
+    if (now - this.lastRotate < 0.18) return;
+    this.lastRotate = now;
+    this.playTone(140, 0.04, 'sine', 0.025);
   }
 
   playWarning(now) {
@@ -56,6 +115,7 @@ class SoundManager {
 
   playReward() {
     this.playTone(660, 0.12, 'sine', 0.06);
+    setTimeout(() => this.playTone(880, 0.16, 'sine', 0.06), 90);
   }
 
   playFail() {
@@ -1081,6 +1141,25 @@ class Game {
     document.getElementById('btn-complete-menu').addEventListener('click', () => this.setState(GameState.MENU));
     document.getElementById('btn-champ-replay').addEventListener('click', () => this.startLevel(0));
     document.getElementById('btn-champ-menu').addEventListener('click', () => this.setState(GameState.MENU));
+
+    const btnMute = document.getElementById('btn-mute');
+    const btnBgm = document.getElementById('btn-bgm');
+    const volSlider = document.getElementById('volume-slider');
+
+    btnMute.addEventListener('click', () => {
+      const muted = this.sound.toggleMute();
+      btnMute.textContent = muted ? '🔇' : '🔊';
+      btnMute.classList.toggle('muted', muted);
+    });
+
+    btnBgm.addEventListener('click', () => {
+      const on = this.sound.toggleBGM();
+      btnBgm.classList.toggle('muted', !on);
+    });
+
+    volSlider.addEventListener('input', (e) => {
+      this.sound.setVolume(parseFloat(e.target.value));
+    });
 
     this.input.onPauseToggle = () => {
       if (this.state === GameState.PLAYING || this.state === GameState.PAUSED) {

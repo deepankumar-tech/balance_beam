@@ -536,6 +536,17 @@ kbd {
   color: #34d399;
 }
 
+.volume-slider {
+  width: 72px;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+
+.btn-icon.muted {
+  opacity: 0.55;
+  border-color: var(--danger);
+}
+
 .champ-title {
   color: var(--gold);
   text-shadow: 0 0 22px rgba(251, 191, 36, 0.55);
