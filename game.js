@@ -757,12 +757,14 @@ class LevelManager {
         return {
           unlocked: Math.max(1, Math.min(this.levels.length, parsed.unlocked || 1)),
           completed: Array.isArray(parsed.completed) ? parsed.completed : [],
+          bestScores: parsed.bestScores || {},
+          stars: parsed.stars || {},
         };
       }
     } catch (_) {
       // Ignore storage errors
     }
-    return { unlocked: 1, completed: [] };
+    return { unlocked: 1, completed: [], bestScores: {}, stars: {} };
   }
 
   _saveProgress() {
@@ -773,10 +775,15 @@ class LevelManager {
     }
   }
 
-  markCompleted(levelId) {
+  markCompleted(levelId, score = 0, stars = 1) {
     if (!this.progress.completed.includes(levelId)) {
       this.progress.completed.push(levelId);
     }
+    const prevBest = this.progress.bestScores[levelId] || 0;
+    if (score > prevBest) this.progress.bestScores[levelId] = Math.floor(score);
+    const prevStars = this.progress.stars[levelId] || 0;
+    if (stars > prevStars) this.progress.stars[levelId] = stars;
+
     if (levelId >= this.progress.unlocked && levelId < this.levels.length) {
       this.progress.unlocked = levelId + 1;
     }
@@ -789,6 +796,8 @@ class LevelManager {
     this.levels.forEach((lvl, idx) => {
       const isUnlocked = lvl.id <= this.progress.unlocked;
       const isCompleted = this.progress.completed.includes(lvl.id);
+      const stars = this.progress.stars[lvl.id] || 0;
+      const best = this.progress.bestScores[lvl.id] || 0;
 
       const card = document.createElement('button');
       card.className = 'level-card';
@@ -797,8 +806,9 @@ class LevelManager {
       card.disabled = !isUnlocked;
 
       const timeText = lvl.timeLimit > 0 ? '3m' : 'No Limit';
+      const starStr = '★'.repeat(stars) + '☆'.repeat(3 - stars);
       const statusHtml = isCompleted
-        ? '<span class="lvl-badge">✓ COMPLETED</span>'
+        ? `<span class="lvl-badge">${starStr} • ${best}</span>`
         : isUnlocked
           ? `<span class="lvl-meta">Hold ${lvl.holdDuration}s • ${timeText}</span>`
           : '<span class="lvl-meta">🔒 LOCKED</span>';
@@ -1150,6 +1160,7 @@ class Game {
       const sin = Math.sin(this.sim.beamAngle);
       this.physics._spawnImpact(this.sim, cx + w.beamX * cos, cy + w.beamX * sin, w.type.colorTop);
       this.sound.playTone(440, 0.08, 'sine', 0.06);
+      this.sim.score += 50 * (this.sim.combo || 1);
     }
 
     w.isDragging = false;
@@ -1218,6 +1229,9 @@ class Game {
       criticalTimer: 0,
       holdTimer: 0,
       score: 0,
+      displayScore: 0,
+      combo: 1,
+      comboTimer: 0,
       rewardTimer: 0,
       vibrationOffset: 0,
       screenShake: 0,
@@ -1523,9 +1537,12 @@ class Game {
     } else {
       this.sim.vibrationOffset = 0;
       this.sim.criticalTimer = Math.max(0, this.sim.criticalTimer - dt);
-      // Reward stable balancing & track win hold duration
+      // Reward stable balancing, combo multiplier & track win hold duration
       if (Math.abs(angularVel) < 0.25 && this.sim.weights.some((w) => w.onBeam)) {
-        this.sim.score += dt * 15;
+        const accuracy = Math.max(0.2, 1 - angleRatio);
+        this.sim.comboTimer += dt;
+        this.sim.combo = Math.min(5, 1 + Math.floor(this.sim.comboTimer / 2.5));
+        this.sim.score += dt * 20 * accuracy * this.sim.combo;
         this.sim.holdTimer += dt;
         this.sim.rewardTimer += dt;
         if (this.sim.rewardTimer >= 3.0) {
@@ -1533,19 +1550,26 @@ class Game {
           this.sound.playReward();
         }
         if (this.sim.holdTimer >= level.holdDuration) {
+          this.sim.score += 250 * level.id;
+          const stars = this.sim.criticalTimer === 0 ? 3 : this.sim.criticalTimer < 1.0 ? 2 : 1;
           this.sound.playReward();
-          this.levelManager.markCompleted(level.id);
+          this.levelManager.markCompleted(level.id, this.sim.score, stars);
           if (level.id === LEVELS.length) {
-            this.ui.champScore.textContent = `FINAL SCORE: ${Math.floor(this.sim.score)}`;
+            this.ui.champScore.textContent = `FINAL SCORE: ${Math.floor(this.sim.score)} (${'★'.repeat(stars)})`;
             this.setState(GameState.CHAMPIONSHIP);
           } else {
-            this.ui.completeScore.textContent = `SCORE: ${Math.floor(this.sim.score)}`;
+            this.ui.completeScore.textContent = `SCORE: ${Math.floor(this.sim.score)} • ${'★'.repeat(stars)}`;
             this.setState(GameState.LEVEL_COMPLETE);
           }
         }
       }
+    } else {
+      this.sim.combo = 1;
+      this.sim.comboTimer = 0;
     }
 
+    // Animated score counting
+    this.sim.displayScore += (this.sim.score - this.sim.displayScore) * Math.min(1, dt * 12);
     const holdPct = Math.min(100, (this.sim.holdTimer / level.holdDuration) * 100);
     const angleDeg = (beamAngle * (180 / Math.PI)).toFixed(1);
     const balancePct = Math.max(0, Math.round((1 - angleRatio) * 100));
@@ -1555,7 +1579,7 @@ class Game {
     this.ui.hudBalancePct.textContent = `${balancePct}%`;
     this.ui.hudWeights.textContent = `W: ${this.sim.weights.length}`;
     this.ui.hudHold.textContent = `HOLD: ${Math.min(level.holdDuration, this.sim.holdTimer).toFixed(1)} / ${level.holdDuration.toFixed(1)}s`;
-    this.ui.hudScore.textContent = `SCORE: ${Math.floor(this.sim.score)}`;
+    this.ui.hudScore.textContent = `SCORE: ${Math.round(this.sim.displayScore)}${this.sim.combo > 1 ? ` (${this.sim.combo}x)` : ''}`;
   }
 
   _loop(timestamp) {
