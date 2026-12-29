@@ -24,6 +24,16 @@ const LEVELS = [
 ];
 
 /**
+ * Interactive Weight Object Definitions
+ */
+const WEIGHT_TYPES = Object.freeze({
+  brass: { mass: 1.0, radius: 15, shape: 'sphere', colorTop: '#fef08a', colorMid: '#f59e0b', colorBot: '#92400e', label: '1kg' },
+  steel: { mass: 2.0, radius: 18, shape: 'block', colorTop: '#e2e8f0', colorMid: '#94a3b8', colorBot: '#334155', label: '2kg' },
+  cobalt: { mass: 3.0, radius: 20, shape: 'hex', colorTop: '#7dd3fc', colorMid: '#0284c7', colorBot: '#0c4a6e', label: '3kg' },
+  iron: { mass: 5.0, radius: 23, shape: 'sphere', colorTop: '#cbd5e1', colorMid: '#475569', colorBot: '#0f172a', label: '5kg' },
+});
+
+/**
  * Handles Keyboard & Mouse/Pointer Input
  */
 class InputManager {
@@ -33,6 +43,9 @@ class InputManager {
     this.mouseActive = false;
     this.mouseNormalizedX = 0; // -1 (left) to +1 (right)
     this.onPauseToggle = null;
+    this.onPointerDown = null;
+    this.onPointerMove = null;
+    this.onPointerUp = null;
 
     this._bindEvents();
   }
@@ -49,11 +62,27 @@ class InputManager {
       this.keys.delete(e.code);
     });
 
+    this.canvas.addEventListener('pointerdown', (e) => {
+      const rect = this.canvas.getBoundingClientRect();
+      if (this.onPointerDown) this.onPointerDown(e.clientX - rect.left, e.clientY - rect.top);
+    });
+
     this.canvas.addEventListener('pointermove', (e) => {
       const rect = this.canvas.getBoundingClientRect();
-      const centerX = rect.left + rect.width / 2;
+      const x = e.clientX - rect.left;
+      const y = e.clientY - rect.top;
+      const centerX = rect.width / 2;
       this.mouseNormalizedX = Math.max(-1, Math.min(1, (e.clientX - centerX) / (rect.width / 2)));
       this.mouseActive = true;
+      if (this.onPointerMove) this.onPointerMove(x, y);
+    });
+
+    window.addEventListener('pointerup', () => {
+      if (this.onPointerUp) this.onPointerUp();
+    });
+
+    window.addEventListener('pointercancel', () => {
+      if (this.onPointerUp) this.onPointerUp();
     });
 
     this.canvas.addEventListener('pointerleave', () => {
@@ -346,32 +375,83 @@ class Renderer {
     const { ctx } = this;
     const benchY = cy + 54;
 
-    // 1) Primary precision balance sphere on the beam
+    // 1) Render all interactive weight objects (on beam or falling/dragging)
+    for (const w of state.weights) {
+      const t = w.type;
+      let wx = w.x;
+      let wy = w.y;
+
+      if (w.onBeam) {
+        const cos = Math.cos(state.beamAngle);
+        const sin = Math.sin(state.beamAngle);
+        const localY = -8 - t.radius;
+        wx = cx + w.beamX * cos - localY * sin;
+        wy = cy + w.beamX * sin + localY * cos;
+      }
+
+      ctx.save();
+      ctx.translate(wx, wy);
+      if (w.onBeam) ctx.rotate(state.beamAngle);
+
+      // Landing squash & stretch
+      const sx = 1 + w.squash * 0.22;
+      const sy = 1 - w.squash * 0.22;
+      ctx.scale(sx, sy);
+
+      // Selection / Dragging Glow
+      if (w.isSelected || w.isDragging) {
+        ctx.shadowColor = '#38bdf8';
+        ctx.shadowBlur = 18;
+      }
+
+      const grad = ctx.createRadialGradient(-t.radius * 0.3, -t.radius * 0.3, 2, 0, 0, t.radius);
+      grad.addColorStop(0, t.colorTop);
+      grad.addColorStop(0.55, t.colorMid);
+      grad.addColorStop(1, t.colorBot);
+      ctx.fillStyle = grad;
+
+      if (t.shape === 'sphere') {
+        ctx.beginPath();
+        ctx.arc(0, 0, t.radius, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (t.shape === 'block') {
+        ctx.beginPath();
+        ctx.roundRect(-t.radius, -t.radius, t.radius * 2, t.radius * 2, 5);
+        ctx.fill();
+      } else if (t.shape === 'hex') {
+        ctx.beginPath();
+        for (let i = 0; i < 6; i++) {
+          const ang = (Math.PI / 3) * i - Math.PI / 6;
+          const px = Math.cos(ang) * t.radius;
+          const py = Math.sin(ang) * t.radius;
+          if (i === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        }
+        ctx.closePath();
+        ctx.fill();
+      }
+
+      ctx.shadowBlur = 0;
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.85)';
+      ctx.font = 'bold 10px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(t.label, 0, 1);
+      ctx.restore();
+    }
+
+    // 2) Render impact particles
     ctx.save();
-    ctx.translate(cx, cy);
-    ctx.rotate(state.beamAngle);
-
-    const ballRadius = 16;
-    const bx = state.ballX;
-    const by = -8 - ballRadius;
-
-    // Contact shadow on beam
-    ctx.fillStyle = 'rgba(0, 0, 0, 0.4)';
-    ctx.beginPath();
-    ctx.ellipse(bx, -8, ballRadius * 0.85, 3.5, 0, 0, Math.PI * 2);
-    ctx.fill();
-
-    const ballGrad = ctx.createRadialGradient(bx - 5, by - 5, 2, bx, by, ballRadius);
-    ballGrad.addColorStop(0, '#fef08a');
-    ballGrad.addColorStop(0.55, '#f59e0b');
-    ballGrad.addColorStop(1, '#92400e');
-    ctx.fillStyle = ballGrad;
-    ctx.beginPath();
-    ctx.arc(bx, by, ballRadius, 0, Math.PI * 2);
-    ctx.fill();
+    for (const p of state.impactParticles) {
+      ctx.globalAlpha = Math.max(0, p.life);
+      ctx.fillStyle = p.color;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
     ctx.restore();
 
-    // 2) Decorative calibration weights on the lab bench
+    // 3) Decorative calibration weights on the lab bench
     const drawBenchWeight = (x, w, h, colorTop, colorBot, label) => {
       ctx.save();
       const grad = ctx.createLinearGradient(x, benchY - h, x + w, benchY);
@@ -381,9 +461,7 @@ class Renderer {
       ctx.beginPath();
       ctx.roundRect(x, benchY - h, w, h, [4, 4, 0, 0]);
       ctx.fill();
-      // Knob
       ctx.fillRect(x + w * 0.35, benchY - h - 5, w * 0.3, 5);
-      // Label
       ctx.fillStyle = 'rgba(255,255,255,0.65)';
       ctx.font = 'bold 9px sans-serif';
       ctx.textAlign = 'center';
@@ -407,7 +485,42 @@ class Renderer {
     this._drawGroundPlatform(cx, cy);
     this._drawMetallicPivot(cx, cy);
     this._drawWoodenBeam(cx, cy, state.level.beamWidth, state.beamAngle);
+    this._drawPlacementIndicator(cx, cy, state);
     this._drawWeightObjects(cx, cy, state);
+  }
+
+  _drawPlacementIndicator(cx, cy, state) {
+    const p = state.placementPreview;
+    if (!p || !p.active) return;
+
+    const { ctx } = this;
+    const color = p.valid ? 'rgba(56, 189, 248, 0.85)' : 'rgba(244, 63, 94, 0.85)';
+    const fill = p.valid ? 'rgba(56, 189, 248, 0.18)' : 'rgba(244, 63, 94, 0.18)';
+
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(state.beamAngle);
+
+    // Dashed drop guide line
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 1.5;
+    ctx.setLineDash([4, 4]);
+    ctx.beginPath();
+    ctx.moveTo(p.snapX, p.localY);
+    ctx.lineTo(p.snapX, -8 - p.radius);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    // Ghost placement ring on beam
+    ctx.fillStyle = fill;
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(p.snapX, -8 - p.radius, p.radius, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.restore();
   }
 }
 
@@ -451,42 +564,72 @@ class PhysicsEngine {
     this.maxSubStep = 1 / 120; // Fixed max sub-step for stability
   }
 
-  step(sim, tiltInput, dt) {
+  step(sim, tiltInput, dt, cx, cy) {
     const clampedDt = Math.min(dt, 0.05);
     const steps = Math.max(1, Math.ceil(clampedDt / this.maxSubStep));
     const subDt = clampedDt / steps;
 
     for (let i = 0; i < steps; i++) {
-      this._integrate(sim, tiltInput, subDt);
+      this._integrate(sim, tiltInput, subDt, cx, cy);
+    }
+
+    // Decay landing squash and update impact particles
+    for (const w of sim.weights) {
+      w.squash *= Math.pow(0.001, clampedDt);
+      if (w.squash < 0.01) w.squash = 0;
+    }
+    for (let i = sim.impactParticles.length - 1; i >= 0; i--) {
+      const p = sim.impactParticles[i];
+      p.x += p.vx * clampedDt;
+      p.y += p.vy * clampedDt;
+      p.vy += 420 * clampedDt;
+      p.life -= clampedDt * 2.4;
+      if (p.life <= 0) sim.impactParticles.splice(i, 1);
     }
   }
 
-  _integrate(sim, tiltInput, dt) {
+  _spawnImpact(sim, x, y, color) {
+    for (let i = 0; i < 8; i++) {
+      const ang = -Math.PI + Math.random() * Math.PI;
+      const spd = 45 + Math.random() * 110;
+      sim.impactParticles.push({
+        x,
+        y,
+        vx: Math.cos(ang) * spd,
+        vy: Math.sin(ang) * spd - 30,
+        r: 1.5 + Math.random() * 2.2,
+        color,
+        life: 1,
+      });
+    }
+  }
+
+  _integrate(sim, tiltInput, dt, cx, cy) {
     const { level } = sim;
     const g = level.gravity / this.pixelsPerMeter; // m/s^2
     const beamLengthM = level.beamWidth / this.pixelsPerMeter;
-    const r = sim.ballX / this.pixelsPerMeter; // distance from pivot in meters
+    const halfW = level.beamWidth / 2;
 
-    // Moment of inertia: I = (1/12)*M*L^2 + m*r^2
-    const inertiaBeam = (1 / 12) * this.beamMass * beamLengthM * beamLengthM;
-    const inertiaBall = this.ballMass * r * r;
-    const totalInertia = Math.max(0.05, inertiaBeam + inertiaBall);
+    // 1) Sum torque & moment of inertia from all weights on the beam
+    let totalInertia = (1 / 12) * this.beamMass * beamLengthM * beamLengthM;
+    let totalBallTorque = 0;
 
-    // Gravitational torque from ball: tau = m * g * r * cos(theta)
-    const ballTorque = this.ballMass * g * r * Math.cos(sim.beamAngle);
+    for (const w of sim.weights) {
+      if (!w.onBeam || w.isDragging) continue;
+      const r = w.beamX / this.pixelsPerMeter;
+      totalInertia += w.type.mass * r * r;
+      totalBallTorque += w.type.mass * g * r * Math.cos(sim.beamAngle);
+    }
 
-    // Player control torque + subtle spring restoring torque for realistic equilibrium
+    totalInertia = Math.max(0.05, totalInertia);
     const playerTorque = tiltInput * 9.5;
     const restoringTorque = -Math.sin(sim.beamAngle) * 3.2;
     const angularDamping = -sim.angularVel * 2.6;
 
-    const netTorque = ballTorque + playerTorque + restoringTorque + angularDamping;
-    const angularAccel = netTorque / totalInertia;
-
-    sim.angularVel += angularAccel * dt;
+    const netTorque = totalBallTorque + playerTorque + restoringTorque + angularDamping;
+    sim.angularVel += (netTorque / totalInertia) * dt;
     sim.beamAngle += sim.angularVel * dt;
 
-    // Clamp beam angle to level's maxTilt and zero out outward velocity
     if (sim.beamAngle > level.maxTilt) {
       sim.beamAngle = level.maxTilt;
       if (sim.angularVel > 0) sim.angularVel = 0;
@@ -495,23 +638,80 @@ class PhysicsEngine {
       if (sim.angularVel < 0) sim.angularVel = 0;
     }
 
-    // Linear acceleration along the tilted beam: a = g * sin(theta) + wind
-    const linearAccelPx = Math.sin(sim.beamAngle) * level.gravity + level.wind;
-    sim.ballVel += linearAccelPx * dt;
+    // 2) Update each weight (on-beam rolling vs free-fall & beam collision)
+    const cos = Math.cos(sim.beamAngle);
+    const sin = Math.sin(sim.beamAngle);
+    const benchY = cy + 54;
 
-    // Frame-rate independent surface friction
-    const frictionFactor = Math.pow(level.friction, dt * 60);
-    sim.ballVel *= frictionFactor;
-    sim.ballX += sim.ballVel * dt;
+    for (const w of sim.weights) {
+      if (w.isDragging) continue;
 
-    // Keep ball within beam bounds with damped bounce
-    const limit = level.beamWidth / 2 - 16;
-    if (sim.ballX > limit) {
-      sim.ballX = limit;
-      sim.ballVel *= -0.35;
-    } else if (sim.ballX < -limit) {
-      sim.ballX = -limit;
-      sim.ballVel *= -0.35;
+      if (w.onBeam) {
+        const linearAccelPx = Math.sin(sim.beamAngle) * level.gravity + level.wind;
+        w.beamVel += linearAccelPx * dt;
+        w.beamVel *= Math.pow(level.friction, dt * 60);
+        w.beamX += w.beamVel * dt;
+
+        const limit = halfW - w.type.radius;
+        if (w.beamX > limit) {
+          w.beamX = limit;
+          w.beamVel *= -0.35;
+        } else if (w.beamX < -limit) {
+          w.beamX = -limit;
+          w.beamVel *= -0.35;
+        }
+      } else {
+        w.vy += level.gravity * dt;
+        w.x += w.vx * dt;
+        w.y += w.vy * dt;
+
+        // Transform world position into beam-local coordinates
+        const dx = w.x - cx;
+        const dy = w.y - cy;
+        const localX = dx * cos + dy * sin;
+        const localY = -dx * sin + dy * cos;
+
+        if (
+          w.vy > 0 &&
+          Math.abs(localX) <= halfW &&
+          localY >= -8 - w.type.radius &&
+          localY <= 12
+        ) {
+          w.onBeam = true;
+          w.beamX = Math.max(-halfW + w.type.radius, Math.min(halfW - w.type.radius, localX));
+          w.beamVel = w.vx * cos + w.vy * sin;
+          w.squash = Math.min(1, w.vy / 450);
+          this._spawnImpact(sim, w.x, w.y + w.type.radius, w.type.colorTop);
+        } else if (w.y + w.type.radius >= benchY) {
+          w.y = benchY - w.type.radius;
+          if (Math.abs(w.vy) > 60) {
+            w.squash = Math.min(1, Math.abs(w.vy) / 500);
+            this._spawnImpact(sim, w.x, benchY, w.type.colorTop);
+          }
+          w.vy *= -0.4;
+          w.vx *= 0.85;
+        }
+      }
+    }
+
+    // 3) Weight-to-weight collisions on the beam
+    const onBeamWeights = sim.weights.filter((w) => w.onBeam && !w.isDragging);
+    for (let i = 0; i < onBeamWeights.length; i++) {
+      for (let j = i + 1; j < onBeamWeights.length; j++) {
+        const a = onBeamWeights[i];
+        const b = onBeamWeights[j];
+        const minDist = a.type.radius + b.type.radius;
+        const diff = b.beamX - a.beamX;
+        if (Math.abs(diff) < minDist) {
+          const overlap = (minDist - Math.abs(diff)) / 2;
+          const dir = diff >= 0 ? 1 : -1;
+          a.beamX -= dir * overlap;
+          b.beamX += dir * overlap;
+          const avgVel = (a.beamVel + b.beamVel) * 0.5;
+          a.beamVel = avgVel - dir * 20;
+          b.beamVel = avgVel + dir * 20;
+        }
+      }
     }
   }
 }
@@ -553,9 +753,12 @@ class Game {
       level: LEVELS[0],
       beamAngle: 0,
       angularVel: 0,
-      ballX: 0,
-      ballVel: 0,
+      weights: [],
+      impactParticles: [],
+      placementPreview: { active: false, valid: false, snapX: 0, localY: 0, radius: 15 },
     };
+    this.draggedWeight = null;
+    this.dragTarget = { x: 0, y: 0 };
 
     this._bindUI();
     this._startLoadingSequence();
@@ -576,6 +779,96 @@ class Game {
         this.togglePause();
       }
     };
+
+    // Weight spawner tray buttons
+    document.querySelectorAll('.weight-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        if (this.state === GameState.PLAYING) {
+          this.spawnWeight(btn.dataset.type);
+        }
+      });
+    });
+
+    // Pointer selection, dragging & dropping
+    this.input.onPointerDown = (px, py) => this._handlePointerDown(px, py);
+    this.input.onPointerMove = (px, py) => this._handlePointerMove(px, py);
+    this.input.onPointerUp = () => this._handlePointerUp();
+  }
+
+  _getWeightWorldPos(w) {
+    if (!w.onBeam) return { x: w.x, y: w.y };
+    const cx = this.renderer.width / 2;
+    const cy = this.renderer.height * 0.58;
+    const cos = Math.cos(this.sim.beamAngle);
+    const sin = Math.sin(this.sim.beamAngle);
+    const localY = -8 - w.type.radius;
+    return {
+      x: cx + w.beamX * cos - localY * sin,
+      y: cy + w.beamX * sin + localY * cos,
+    };
+  }
+
+  _handlePointerDown(px, py) {
+    if (this.state !== GameState.PLAYING) return;
+    for (const w of this.sim.weights) w.isSelected = false;
+
+    for (let i = this.sim.weights.length - 1; i >= 0; i--) {
+      const w = this.sim.weights[i];
+      const pos = this._getWeightWorldPos(w);
+      if (Math.hypot(px - pos.x, py - pos.y) <= w.type.radius + 8) {
+        w.isSelected = true;
+        w.isDragging = true;
+        w.onBeam = false;
+        w.x = pos.x;
+        w.y = pos.y;
+        w.vx = 0;
+        w.vy = 0;
+        this.draggedWeight = w;
+        this.dragTarget = { x: px, y: py };
+        break;
+      }
+    }
+  }
+
+  _handlePointerMove(px, py) {
+    if (!this.draggedWeight) return;
+    this.dragTarget.x = px;
+    this.dragTarget.y = py;
+  }
+
+  _handlePointerUp() {
+    if (!this.draggedWeight) return;
+    const w = this.draggedWeight;
+    const preview = this.sim.placementPreview;
+
+    if (preview.active && preview.valid) {
+      w.onBeam = true;
+      w.beamX = preview.snapX;
+      w.beamVel = 0;
+      w.squash = 0.45;
+    }
+
+    w.isDragging = false;
+    this.draggedWeight = null;
+    this.sim.placementPreview.active = false;
+  }
+
+  spawnWeight(typeKey, offsetX = (Math.random() - 0.5) * 140) {
+    const type = WEIGHT_TYPES[typeKey] || WEIGHT_TYPES.brass;
+    const cx = this.renderer.width / 2;
+    this.sim.weights.push({
+      type,
+      x: cx + offsetX,
+      y: this.renderer.height * 0.22,
+      vx: 0,
+      vy: 0,
+      onBeam: false,
+      beamX: 0,
+      beamVel: 0,
+      isDragging: false,
+      isSelected: false,
+      squash: 0,
+    });
   }
 
   _startLoadingSequence() {
@@ -613,9 +906,12 @@ class Game {
       level,
       beamAngle: 0,
       angularVel: 0,
-      ballX: 0,
-      ballVel: 0,
+      weights: [],
+      impactParticles: [],
+      placementPreview: { active: false, valid: false, snapX: 0, localY: 0, radius: 15 },
     };
+    this.draggedWeight = null;
+    this.spawnWeight('brass', 0);
     this.elapsed = 0;
     this.ui.hudLevel.textContent = `LEVEL ${level.id} / ${LEVELS.length}`;
     this.ui.hudLevelName.textContent = level.name;
@@ -631,7 +927,40 @@ class Game {
     const secs = String(Math.floor(this.elapsed % 60)).padStart(2, '0');
     this.ui.hudTimer.textContent = `${mins}:${secs}`;
 
-    this.physics.step(this.sim, this.input.getTiltInput(), dt);
+    const cx = this.renderer.width / 2;
+    const cy = this.renderer.height * 0.58;
+
+    // Smooth movement interpolation & snapping preview for dragged weight
+    if (this.draggedWeight) {
+      const w = this.draggedWeight;
+      const lerpFactor = Math.min(1, dt * 18);
+      w.x += (this.dragTarget.x - w.x) * lerpFactor;
+      w.y += (this.dragTarget.y - w.y) * lerpFactor;
+
+      const cos = Math.cos(this.sim.beamAngle);
+      const sin = Math.sin(this.sim.beamAngle);
+      const dx = w.x - cx;
+      const dy = w.y - cy;
+      const localX = dx * cos + dy * sin;
+      const localY = -dx * sin + dy * cos;
+
+      const halfW = this.sim.level.beamWidth / 2 - w.type.radius;
+      const snapStep = 12;
+      const snappedX = Math.round(localX / snapStep) * snapStep;
+      const validX = Math.abs(snappedX) <= halfW;
+      const validY = localY >= -140 && localY <= 24;
+
+      this.sim.placementPreview = {
+        active: validY,
+        valid: validX && validY,
+        snapX: Math.max(-halfW, Math.min(halfW, snappedX)),
+        localY,
+        radius: w.type.radius,
+      };
+    }
+
+    const tilt = this.draggedWeight ? 0 : this.input.getTiltInput();
+    this.physics.step(this.sim, tilt, dt, cx, cy);
   }
 
   _loop(timestamp) {
