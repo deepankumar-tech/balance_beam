@@ -122,13 +122,27 @@ body {
 }
 
 @keyframes beamTilt {
-  0%, 100% { transform: rotate(-10deg); }
-  50% { transform: rotate(10deg); }
+
+  0%,
+  100% {
+    transform: rotate(-10deg);
+  }
+
+  50% {
+    transform: rotate(10deg);
+  }
 }
 
 @keyframes ballRoll {
-  0%, 100% { transform: translate(-28px, 5px); }
-  50% { transform: translate(28px, 5px); }
+
+  0%,
+  100% {
+    transform: translate(-28px, 5px);
+  }
+
+  50% {
+    transform: translate(28px, 5px);
+  }
 }
 
 .game-title {
@@ -601,8 +615,17 @@ kbd {
 }
 
 @keyframes tutorialPulse {
-  0%, 100% { transform: translateY(0); opacity: 0.88; }
-  50% { transform: translateY(-2px); opacity: 1; }
+
+  0%,
+  100% {
+    transform: translateY(0);
+    opacity: 0.88;
+  }
+
+  50% {
+    transform: translateY(-2px);
+    opacity: 1;
+  }
 }
 
 .diff-badge {
@@ -646,8 +669,23 @@ kbd {
 }
 
 @keyframes levelIntro {
-  0% { opacity: 0; transform: scale(0.95); }
-  20% { opacity: 1; transform: scale(1); }
-  80% { opacity: 1; transform: scale(1); }
-  100% { opacity: 0; transform: scale(1.04); }
+  0% {
+    opacity: 0;
+    transform: scale(0.95);
+  }
+
+  20% {
+    opacity: 1;
+    transform: scale(1);
+  }
+
+  80% {
+    opacity: 1;
+    transform: scale(1);
+  }
+
+  100% {
+    opacity: 0;
+    transform: scale(1.04);
+  }
 }
