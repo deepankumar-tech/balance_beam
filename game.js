@@ -68,7 +68,7 @@ class SoundManager {
 const LEVELS = [
   { id: 1, name: 'Balance Basics', beamWidth: 420, maxTilt: 0.35, gravity: 520, friction: 0.992, wind: 0, holdDuration: 5.0, timeLimit: 0, safeRatio: 0.45, critRatio: 0.80 },
   { id: 2, name: 'Weight Control', beamWidth: 360, maxTilt: 0.32, gravity: 560, friction: 0.992, wind: 18, holdDuration: 6.0, timeLimit: 180, safeRatio: 0.35, critRatio: 0.72 },
-  { id: 3, name: 'Narrow Edge', beamWidth: 330, maxTilt: 0.40, gravity: 600, friction: 0.994, wind: -22, holdDuration: 7.0, timeLimit: 180, safeRatio: 0.35, critRatio: 0.72 },
+  { id: 3, name: 'Moving Blockers', beamWidth: 340, maxTilt: 0.40, gravity: 600, friction: 0.994, wind: -15, holdDuration: 7.0, timeLimit: 180, safeRatio: 0.35, critRatio: 0.72 },
   { id: 4, name: 'Crosswinds', beamWidth: 320, maxTilt: 0.42, gravity: 640, friction: 0.995, wind: 48, holdDuration: 8.0, timeLimit: 180, safeRatio: 0.35, critRatio: 0.72 },
   { id: 5, name: 'Ice Surface', beamWidth: 300, maxTilt: 0.44, gravity: 680, friction: 0.9985, wind: -36, holdDuration: 9.0, timeLimit: 180, safeRatio: 0.32, critRatio: 0.70 },
   { id: 6, name: 'Final Equilibrium', beamWidth: 260, maxTilt: 0.46, gravity: 740, friction: 0.998, wind: 58, holdDuration: 10.0, timeLimit: 180, safeRatio: 0.30, critRatio: 0.68 },
@@ -537,8 +537,46 @@ class Renderer {
     this._drawMetallicPivot(cx, cy);
     this._drawWoodenBeam(cx, cy, state.level.beamWidth, state.beamAngle, state.vibrationOffset || 0);
     this._drawPlacementIndicator(cx, cy, state);
+    this._drawObstacles(cx, cy, state, time);
     this._drawWeightObjects(cx, cy, state);
     this._drawWarningLights(state, time);
+  }
+
+  _drawObstacles(cx, cy, state, time) {
+    if (!state.obstacles || state.obstacles.length === 0) return;
+    const { ctx } = this;
+
+    for (const obs of state.obstacles) {
+      const ox = cx + obs.x;
+      const oy = cy + obs.y;
+      const pulse = 0.5 + 0.5 * Math.sin(time * 8 + obs.phase);
+
+      ctx.save();
+      ctx.translate(ox, oy);
+
+      // Warning indicator ring
+      ctx.strokeStyle = `rgba(244, 63, 94, ${0.35 + 0.45 * pulse})`;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.roundRect(-obs.w / 2 - 4, -obs.h / 2 - 4, obs.w + 8, obs.h + 8, 8);
+      ctx.stroke();
+
+      // Metallic hazard blocker body
+      const grad = ctx.createLinearGradient(-obs.w / 2, -obs.h / 2, obs.w / 2, obs.h / 2);
+      grad.addColorStop(0, '#f43f5e');
+      grad.addColorStop(0.5, '#be123c');
+      grad.addColorStop(1, '#4c0519');
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.roundRect(-obs.w / 2, -obs.h / 2, obs.w, obs.h, 6);
+      ctx.fill();
+
+      // Hazard stripe accent
+      ctx.fillStyle = 'rgba(254, 240, 138, 0.75)';
+      ctx.fillRect(-obs.w / 2 + 4, -2, obs.w - 8, 4);
+
+      ctx.restore();
+    }
   }
 
   _drawWarningLights(state, time) {
@@ -1012,6 +1050,7 @@ class Game {
       rewardTimer: 0,
       vibrationOffset: 0,
       weights: [],
+      obstacles: [],
       impactParticles: [],
       placementPreview: { active: false, valid: false, snapX: 0, localY: 0, radius: 15 },
     };
@@ -1022,6 +1061,14 @@ class Game {
       this.spawnWeight('steel', -95);
       this.spawnWeight('brass', 110);
       this.spawnWeight('cobalt', -35);
+    } else if (level.id === 3) {
+      this.spawnWeight('steel', -85);
+      this.spawnWeight('brass', 90);
+      this.sim.obstacles = [
+        { pattern: 'horizontal', baseX: 0, baseY: -52, x: 0, y: -52, w: 46, h: 22, range: 120, speed: 1.8, phase: 0 },
+        { pattern: 'vertical', baseX: -90, baseY: -85, x: -90, y: -85, w: 28, h: 36, range: 48, speed: 2.4, phase: 1.2 },
+        { pattern: 'vertical', baseX: 90, baseY: -85, x: 90, y: -85, w: 28, h: 36, range: 48, speed: 2.4, phase: 4.3 },
+      ];
     } else {
       this.spawnWeight('steel', -70);
       this.spawnWeight('brass', 80);
@@ -1094,7 +1141,45 @@ class Game {
 
     const tilt = this.draggedWeight ? 0 : this.input.getTiltInput();
     this.physics.step(this.sim, tilt, dt, cx, cy);
+    this._updateObstacles(cx, cy);
     this._updateBalanceDetection(dt);
+  }
+
+  _updateObstacles(cx, cy) {
+    const obstacles = this.sim.obstacles;
+    if (!obstacles || obstacles.length === 0) return;
+
+    for (const obs of obstacles) {
+      if (obs.pattern === 'horizontal') {
+        obs.x = obs.baseX + Math.sin(this.elapsed * obs.speed + obs.phase) * obs.range;
+        obs.y = obs.baseY;
+      } else if (obs.pattern === 'vertical') {
+        obs.x = obs.baseX;
+        obs.y = obs.baseY + Math.sin(this.elapsed * obs.speed + obs.phase) * obs.range;
+      }
+
+      const ox = cx + obs.x;
+      const oy = cy + obs.y;
+
+      for (const w of this.sim.weights) {
+        const pos = this._getWeightWorldPos(w);
+        const halfW = obs.w / 2 + w.type.radius;
+        const halfH = obs.h / 2 + w.type.radius;
+
+        if (Math.abs(pos.x - ox) < halfW && Math.abs(pos.y - oy) < halfH) {
+          const pushDir = pos.x >= ox ? 1 : -1;
+          if (w.onBeam) {
+            w.beamVel += pushDir * 140;
+          } else {
+            w.vx += pushDir * 140;
+            w.vy = -120;
+          }
+          w.squash = 0.5;
+          this.physics._spawnImpact(this.sim, pos.x, pos.y, '#f43f5e');
+          this.sound.playTone(260, 0.08, 'sawtooth', 0.05);
+        }
+      }
+    }
   }
 
   _updateBalanceDetection(dt) {
