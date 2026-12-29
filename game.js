@@ -283,6 +283,25 @@ class Renderer {
     this._drawDustParticles(time);
   }
 
+  _drawWindStreaks(wind, time) {
+    if (!wind) return;
+    const { ctx, width, height } = this;
+    const dir = wind > 0 ? 1 : -1;
+    const speed = Math.abs(wind) * 4.5;
+    ctx.save();
+    ctx.strokeStyle = 'rgba(186, 230, 253, 0.14)';
+    ctx.lineWidth = 1.2;
+    for (let i = 0; i < 8; i++) {
+      const y = height * (0.2 + (i * 0.08));
+      const x = ((time * speed * dir + i * 190) % width + width) % width;
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.lineTo(x + dir * 36, y);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
   _drawLabDecor(time) {
     const { ctx, width, height } = this;
     const benchY = height * 0.58 + 56;
@@ -594,8 +613,11 @@ class Renderer {
     const shake = state.screenShake || 0;
     const sx = shake > 0 ? (Math.random() - 0.5) * shake * 2 : 0;
     const sy = shake > 0 ? (Math.random() - 0.5) * shake * 2 : 0;
-    const cx = width / 2 + sx;
+    const camSwayX = -state.beamAngle * 14;
+    const cx = width / 2 + sx + camSwayX;
     const cy = height * 0.58 + sy;
+
+    this._drawWindStreaks(state.level.wind, time);
 
     this._drawGroundPlatform(cx, cy);
     this._drawMetallicPivot(cx, cy);
@@ -1632,6 +1654,11 @@ class Game {
           this.sim.score += 250 * level.id;
           const stars = this.sim.criticalTimer === 0 ? 3 : this.sim.criticalTimer < 1.0 ? 2 : 1;
           this.sound.playReward();
+          const cx = this.renderer.width / 2;
+          const cy = this.renderer.height * 0.45;
+          for (let i = 0; i < 28; i++) {
+            this.physics._spawnImpact(this.sim, cx + (Math.random() - 0.5) * 200, cy, i % 2 === 0 ? '#fbbf24' : '#38bdf8');
+          }
           this.levelManager.markCompleted(level.id, this.sim.score, stars);
           if (level.id === LEVELS.length) {
             this.ui.champScore.textContent = `FINAL SCORE: ${Math.floor(this.sim.score)} (${'★'.repeat(stars)})`;
