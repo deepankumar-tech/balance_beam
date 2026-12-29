@@ -11,6 +11,7 @@ const GameState = Object.freeze({
   PAUSED: 'PAUSED',
   GAME_OVER: 'GAME_OVER',
   LEVEL_COMPLETE: 'LEVEL_COMPLETE',
+  CHAMPIONSHIP: 'CHAMPIONSHIP',
 });
 
 /**
@@ -71,7 +72,7 @@ const LEVELS = [
   { id: 3, name: 'Moving Blockers', diff: '★★★☆☆☆', beamWidth: 340, maxTilt: 0.36, gravity: 590, friction: 0.994, wind: -20, holdDuration: 7.0, timeLimit: 165, safeRatio: 0.36, critRatio: 0.74 },
   { id: 4, name: 'Falling Weights', diff: '★★★★☆☆', beamWidth: 320, maxTilt: 0.38, gravity: 630, friction: 0.995, wind: 32, holdDuration: 8.0, timeLimit: 150, safeRatio: 0.34, critRatio: 0.72 },
   { id: 5, name: 'Pendulum Lab', diff: '★★★★★☆', beamWidth: 300, maxTilt: 0.40, gravity: 670, friction: 0.997, wind: -34, holdDuration: 9.0, timeLimit: 135, safeRatio: 0.32, critRatio: 0.70 },
-  { id: 6, name: 'Final Equilibrium', diff: '★★★★★★', beamWidth: 270, maxTilt: 0.42, gravity: 710, friction: 0.9975, wind: 42, holdDuration: 10.0, timeLimit: 120, safeRatio: 0.30, critRatio: 0.68 },
+  { id: 6, name: 'Master of Balance', diff: '★★★★★★', beamWidth: 270, maxTilt: 0.42, gravity: 710, friction: 0.9975, wind: 42, holdDuration: 10.0, timeLimit: 120, safeRatio: 0.30, critRatio: 0.68 },
 ];
 
 /**
@@ -1004,6 +1005,8 @@ class Game {
       gameOverScore: document.getElementById('gameover-score'),
       complete: document.getElementById('complete-screen'),
       completeScore: document.getElementById('complete-score'),
+      championship: document.getElementById('championship-screen'),
+      champScore: document.getElementById('champ-score'),
       tutorialBanner: document.getElementById('tutorial-banner'),
       hud: document.getElementById('hud'),
       hudLevel: document.getElementById('hud-level'),
@@ -1062,6 +1065,8 @@ class Game {
     });
     document.getElementById('btn-replay').addEventListener('click', () => this.startLevel(this.levelManager.currentIndex));
     document.getElementById('btn-complete-menu').addEventListener('click', () => this.setState(GameState.MENU));
+    document.getElementById('btn-champ-replay').addEventListener('click', () => this.startLevel(0));
+    document.getElementById('btn-champ-menu').addEventListener('click', () => this.setState(GameState.MENU));
 
     this.input.onPauseToggle = () => {
       if (this.state === GameState.PLAYING || this.state === GameState.PAUSED) {
@@ -1190,6 +1195,7 @@ class Game {
     this.ui.pause.classList.toggle('active', newState === GameState.PAUSED);
     this.ui.gameOver.classList.toggle('active', newState === GameState.GAME_OVER);
     this.ui.complete.classList.toggle('active', newState === GameState.LEVEL_COMPLETE);
+    this.ui.championship.classList.toggle('active', newState === GameState.CHAMPIONSHIP);
     this.ui.hud.classList.toggle('hidden', newState !== GameState.PLAYING && newState !== GameState.PAUSED);
   }
 
@@ -1245,8 +1251,14 @@ class Game {
     } else if (level.id === 6) {
       this.spawnWeight('cobalt', -75);
       this.spawnWeight('steel', 75);
+      this.sim.obstacles = [
+        { pattern: 'horizontal', baseX: 0, baseY: -50, x: 0, y: -50, w: 42, h: 20, range: 105, speed: 2.1, phase: 0 },
+      ];
+      this.sim.pendulums = [
+        { pivotX: 0, pivotY: -215, length: 155, amplitude: 0.52, freq: 2.2, phase: 0.5, angle: 0, radius: 16 },
+      ];
       this.sim.rotatingPlatforms = [
-        { baseX: 0, baseY: -95, x: 0, y: -95, w: 120, h: 12, angle: 0, angularSpeed: 1.6, swayRange: 55, swaySpeed: 1.1 },
+        { baseX: 0, baseY: -105, x: 0, y: -105, w: 110, h: 12, angle: 0, angularSpeed: 1.8, swayRange: 65, swaySpeed: 1.2 },
       ];
     } else {
       this.spawnWeight('steel', -70);
@@ -1412,7 +1424,7 @@ class Game {
   }
 
   _updateFallingWeights(dt) {
-    if (this.sim.level.id !== 4) return;
+    if (this.sim.level.id !== 4 && this.sim.level.id !== 6) return;
     if (this.sim.weights.length >= 7) return;
 
     this.sim.fallTimer += dt;
@@ -1519,8 +1531,13 @@ class Game {
         if (this.sim.holdTimer >= level.holdDuration) {
           this.sound.playReward();
           this.levelManager.markCompleted(level.id);
-          this.ui.completeScore.textContent = `SCORE: ${Math.floor(this.sim.score)}`;
-          this.setState(GameState.LEVEL_COMPLETE);
+          if (level.id === LEVELS.length) {
+            this.ui.champScore.textContent = `FINAL SCORE: ${Math.floor(this.sim.score)}`;
+            this.setState(GameState.CHAMPIONSHIP);
+          } else {
+            this.ui.completeScore.textContent = `SCORE: ${Math.floor(this.sim.score)}`;
+            this.setState(GameState.LEVEL_COMPLETE);
+          }
         }
       }
     }

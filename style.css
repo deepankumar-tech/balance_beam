@@ -536,6 +536,12 @@ kbd {
   color: #34d399;
 }
 
+.champ-title {
+  color: var(--gold);
+  text-shadow: 0 0 22px rgba(251, 191, 36, 0.55);
+  letter-spacing: 0.14em;
+}
+
 .hud-hold {
   color: var(--accent);
   font-variant-numeric: tabular-nums;
