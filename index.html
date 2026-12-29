@@ -108,6 +108,9 @@
         <div class="menu-actions">
           <button id="btn-play" class="btn btn-primary">PLAY</button>
           <button id="btn-levels" class="btn btn-secondary">SELECT LEVEL</button>
+          <button id="btn-instructions" class="btn btn-secondary">INSTRUCTIONS</button>
+          <button id="btn-settings" class="btn btn-secondary">SETTINGS</button>
+          <button id="btn-exit" class="btn btn-secondary">EXIT</button>
           <!-- Championship Complete Overlay (Level 6 Victory) -->
     <div id="championship-screen" class="overlay">
       <div class="panel">
@@ -188,6 +191,45 @@
       <div id="transition-sub" class="transition-sub">Balance Basics</div>
     </div>
   </div>
+
+    <!-- Instructions Overlay -->
+    <div id="instructions-screen" class="overlay">
+      <div class="panel">
+        <h2>HOW TO PLAY</h2>
+        <p class="tagline" style="text-align: left; margin-bottom: 18px;">
+          • <strong>Tilt Beam:</strong> Use <kbd>A</kbd>/<kbd>D</kbd>, <kbd>←</kbd>/<kbd>→</kbd>, or move your mouse.<br />
+          • <strong>Move Weights:</strong> Click/touch and drag weights along the beam.<br />
+          • <strong>Win:</strong> Keep the beam in the <strong>SAFE</strong> zone for the required hold duration.<br />
+          • <strong>Avoid:</strong> Moving blockers, pendulums, and staying in the <strong>CRITICAL</strong> zone for 2s.
+        </p>
+        <button id="btn-back-instructions" class="btn btn-secondary">BACK</button>
+      </div>
+    </div>
+
+    <!-- Settings Overlay -->
+    <div id="settings-screen" class="overlay">
+      <div class="panel small-panel">
+        <h2>SETTINGS</h2>
+        <div class="menu-actions" style="margin-bottom: 18px;">
+          <button id="btn-settings-bgm" class="btn btn-secondary">MUSIC: OFF</button>
+          <button id="btn-settings-mute" class="btn btn-secondary">SOUND: ON</button>
+          <button id="btn-reset-progress" class="btn btn-secondary" style="color: var(--danger);">RESET PROGRESS</button>
+        </div>
+        <button id="btn-back-settings" class="btn btn-primary">BACK</button>
+      </div>
+    </div>
+
+    <!-- Exit Confirmation Dialog -->
+    <div id="exit-confirm-screen" class="overlay">
+      <div class="panel small-panel">
+        <h2>EXIT GAME?</h2>
+        <p class="tagline">Your progress is automatically saved.</p>
+        <div class="menu-actions">
+          <button id="btn-exit-confirm" class="btn btn-primary">CONFIRM EXIT</button>
+          <button id="btn-exit-cancel" class="btn btn-secondary">CANCEL</button>
+        </div>
+      </div>
+    </div>
 
     <!-- Level Select Overlay (6 Playable Levels Foundation) -->
     <div id="level-select-screen" class="overlay">

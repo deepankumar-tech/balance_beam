@@ -7,6 +7,8 @@ const GameState = Object.freeze({
   LOADING: 'LOADING',
   MENU: 'MENU',
   LEVEL_SELECT: 'LEVEL_SELECT',
+  INSTRUCTIONS: 'INSTRUCTIONS',
+  SETTINGS: 'SETTINGS',
   PLAYING: 'PLAYING',
   PAUSED: 'PAUSED',
   GAME_OVER: 'GAME_OVER',
@@ -1091,6 +1093,9 @@ class Game {
       loadingPercent: document.getElementById('loading-percent'),
       menu: document.getElementById('menu-screen'),
       levelSelect: document.getElementById('level-select-screen'),
+      instructions: document.getElementById('instructions-screen'),
+      settings: document.getElementById('settings-screen'),
+      exitConfirm: document.getElementById('exit-confirm-screen'),
       pause: document.getElementById('pause-screen'),
       gameOver: document.getElementById('gameover-screen'),
       gameOverReason: document.getElementById('gameover-reason'),
@@ -1148,7 +1153,35 @@ class Game {
   _bindUI() {
     document.getElementById('btn-play').addEventListener('click', () => this.startLevel(0));
     document.getElementById('btn-levels').addEventListener('click', () => this.setState(GameState.LEVEL_SELECT));
+    document.getElementById('btn-instructions').addEventListener('click', () => this.setState(GameState.INSTRUCTIONS));
+    document.getElementById('btn-settings').addEventListener('click', () => this.setState(GameState.SETTINGS));
+    document.getElementById('btn-exit').addEventListener('click', () => this.ui.exitConfirm.classList.add('active'));
     document.getElementById('btn-back-menu').addEventListener('click', () => this.setState(GameState.MENU));
+    document.getElementById('btn-back-instructions').addEventListener('click', () => this.setState(GameState.MENU));
+    document.getElementById('btn-back-settings').addEventListener('click', () => this.setState(GameState.MENU));
+    document.getElementById('btn-exit-cancel').addEventListener('click', () => this.ui.exitConfirm.classList.remove('active'));
+    document.getElementById('btn-exit-confirm').addEventListener('click', () => {
+      this.ui.exitConfirm.classList.remove('active');
+      window.close();
+    });
+
+    const btnSettingsBgm = document.getElementById('btn-settings-bgm');
+    const btnSettingsMute = document.getElementById('btn-settings-mute');
+    btnSettingsBgm.addEventListener('click', () => {
+      const on = this.sound.toggleBGM();
+      btnSettingsBgm.textContent = `MUSIC: ${on ? 'ON' : 'OFF'}`;
+    });
+    btnSettingsMute.addEventListener('click', () => {
+      const muted = this.sound.toggleMute();
+      btnSettingsMute.textContent = `SOUND: ${muted ? 'OFF' : 'ON'}`;
+    });
+    document.getElementById('btn-reset-progress').addEventListener('click', () => {
+      if (confirm('Reset all unlocked levels, stars, and best scores?')) {
+        localStorage.removeItem(this.levelManager.storageKey);
+        this.levelManager.progress = { unlocked: 1, completed: [], bestScores: {}, stars: {} };
+        this.levelManager._renderGrid();
+      }
+    });
     document.getElementById('btn-pause').addEventListener('click', () => this.togglePause());
     document.getElementById('btn-resume').addEventListener('click', () => this.setState(GameState.PLAYING));
     document.getElementById('btn-restart').addEventListener('click', () => this.startLevel(this.levelManager.currentIndex));
@@ -1308,6 +1341,8 @@ class Game {
     this.ui.loading.classList.toggle('active', newState === GameState.LOADING);
     this.ui.menu.classList.toggle('active', newState === GameState.MENU);
     this.ui.levelSelect.classList.toggle('active', newState === GameState.LEVEL_SELECT);
+    this.ui.instructions.classList.toggle('active', newState === GameState.INSTRUCTIONS);
+    this.ui.settings.classList.toggle('active', newState === GameState.SETTINGS);
     this.ui.pause.classList.toggle('active', newState === GameState.PAUSED);
     this.ui.gameOver.classList.toggle('active', newState === GameState.GAME_OVER);
     this.ui.complete.classList.toggle('active', newState === GameState.LEVEL_COMPLETE);
