@@ -130,11 +130,11 @@ class SoundManager {
  */
 const LEVELS = [
   { id: 1, name: 'Balance Basics', diff: '★☆☆☆☆☆', beamWidth: 420, maxTilt: 0.36, gravity: 500, friction: 0.992, wind: 0, holdDuration: 5.0, timeLimit: 0, safeRatio: 0.45, critRatio: 0.82 },
-  { id: 2, name: 'Weight Control', diff: '★★☆☆☆☆', beamWidth: 360, maxTilt: 0.33, gravity: 550, friction: 0.993, wind: 16, holdDuration: 6.0, timeLimit: 180, safeRatio: 0.38, critRatio: 0.76 },
-  { id: 3, name: 'Moving Blockers', diff: '★★★☆☆☆', beamWidth: 340, maxTilt: 0.36, gravity: 590, friction: 0.994, wind: -20, holdDuration: 7.0, timeLimit: 165, safeRatio: 0.36, critRatio: 0.74 },
-  { id: 4, name: 'Falling Weights', diff: '★★★★☆☆', beamWidth: 320, maxTilt: 0.38, gravity: 630, friction: 0.995, wind: 32, holdDuration: 8.0, timeLimit: 150, safeRatio: 0.34, critRatio: 0.72 },
-  { id: 5, name: 'Pendulum Lab', diff: '★★★★★☆', beamWidth: 300, maxTilt: 0.40, gravity: 670, friction: 0.997, wind: -34, holdDuration: 9.0, timeLimit: 135, safeRatio: 0.32, critRatio: 0.70 },
-  { id: 6, name: 'Master of Balance', diff: '★★★★★★', beamWidth: 270, maxTilt: 0.42, gravity: 710, friction: 0.9975, wind: 42, holdDuration: 10.0, timeLimit: 120, safeRatio: 0.30, critRatio: 0.68 },
+  { id: 2, name: 'Weight Control', diff: '★★☆☆☆☆', beamWidth: 360, maxTilt: 0.33, gravity: 550, friction: 0.993, wind: 16, holdDuration: 6.0, timeLimit: 300, safeRatio: 0.38, critRatio: 0.76 },
+  { id: 3, name: 'Moving Blockers', diff: '★★★☆☆☆', beamWidth: 340, maxTilt: 0.36, gravity: 590, friction: 0.994, wind: -20, holdDuration: 7.0, timeLimit: 300, safeRatio: 0.36, critRatio: 0.74 },
+  { id: 4, name: 'Falling Weights', diff: '★★★★☆☆', beamWidth: 320, maxTilt: 0.38, gravity: 630, friction: 0.995, wind: 32, holdDuration: 8.0, timeLimit: 270, safeRatio: 0.34, critRatio: 0.72 },
+  { id: 5, name: 'Pendulum Lab', diff: '★★★★★☆', beamWidth: 300, maxTilt: 0.40, gravity: 670, friction: 0.997, wind: -34, holdDuration: 9.0, timeLimit: 240, safeRatio: 0.32, critRatio: 0.70 },
+  { id: 6, name: 'Master of Balance', diff: '★★★★★★', beamWidth: 270, maxTilt: 0.42, gravity: 710, friction: 0.9975, wind: 42, holdDuration: 10.0, timeLimit: 240, safeRatio: 0.30, critRatio: 0.68 },
 ];
 
 /**
