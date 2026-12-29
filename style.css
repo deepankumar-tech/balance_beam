@@ -415,3 +415,74 @@ kbd {
 .weight-btn:active {
   transform: scale(0.96);
 }
+
+/* Balance Detection Meter */
+.hud-center {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+
+.balance-meter {
+  width: min(240px, 46vw);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.meter-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}
+
+.status-badge {
+  padding: 2px 8px;
+  border-radius: 999px;
+  transition: background 0.25s ease, color 0.25s ease;
+}
+
+.status-safe {
+  background: rgba(16, 185, 129, 0.2);
+  color: #34d399;
+}
+
+.status-warning {
+  background: rgba(245, 158, 11, 0.22);
+  color: #fbbf24;
+}
+
+.status-critical {
+  background: rgba(244, 63, 94, 0.25);
+  color: #fb7185;
+}
+
+.hud-score {
+  color: var(--gold);
+  font-variant-numeric: tabular-nums;
+}
+
+.meter-track {
+  width: 100%;
+  height: 7px;
+  background: rgba(148, 163, 184, 0.16);
+  border-radius: 999px;
+  overflow: hidden;
+  border: 1px solid var(--border-subtle);
+}
+
+.meter-fill {
+  width: 0%;
+  height: 100%;
+  border-radius: 999px;
+  background: #34d399;
+  transition: width 0.1s linear, background-color 0.25s ease;
+}
+
+.danger-title {
+  color: var(--danger);
+}

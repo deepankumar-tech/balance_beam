@@ -62,6 +62,15 @@
       </div>
       <div class="hud-center">
         <span id="hud-timer" class="hud-timer">00:00</span>
+        <div class="balance-meter" aria-label="Balance Stability Meter">
+          <div class="meter-header">
+            <span id="balance-status" class="status-badge status-safe">SAFE</span>
+            <span id="hud-score" class="hud-score">SCORE: 0</span>
+          </div>
+          <div class="meter-track">
+            <div id="balance-fill" class="meter-fill"></div>
+          </div>
+        </div>
       </div>
       <div class="hud-right">
         <button id="btn-pause" class="btn-icon" title="Pause (P / Esc)" aria-label="Pause">❚❚</button>
@@ -82,6 +91,19 @@
           <button id="btn-resume" class="btn btn-primary">RESUME</button>
           <button id="btn-restart" class="btn btn-secondary">RESTART</button>
           <button id="btn-quit" class="btn btn-secondary">MAIN MENU</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Game Over Overlay -->
+    <div id="gameover-screen" class="overlay">
+      <div class="panel small-panel">
+        <h2 class="danger-title">BALANCE LOST</h2>
+        <p id="gameover-reason" class="tagline">Beam exceeded permitted angle.</p>
+        <p id="gameover-score" class="hud-score" style="margin-bottom: 20px;">FINAL SCORE: 0</p>
+        <div class="menu-actions">
+          <button id="btn-retry" class="btn btn-primary">RETRY LEVEL</button>
+          <button id="btn-gameover-menu" class="btn btn-secondary">MAIN MENU</button>
         </div>
       </div>
     </div>

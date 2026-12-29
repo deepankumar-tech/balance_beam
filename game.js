@@ -9,7 +9,57 @@ const GameState = Object.freeze({
   LEVEL_SELECT: 'LEVEL_SELECT',
   PLAYING: 'PLAYING',
   PAUSED: 'PAUSED',
+  GAME_OVER: 'GAME_OVER',
 });
+
+/**
+ * Web Audio API Sound Feedback
+ */
+class SoundManager {
+  constructor() {
+    this.ctx = null;
+    this.lastBeep = 0;
+  }
+
+  _ensureCtx() {
+    if (!this.ctx) {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (AudioCtx) this.ctx = new AudioCtx();
+    }
+    if (this.ctx && this.ctx.state === 'suspended') {
+      this.ctx.resume();
+    }
+  }
+
+  playTone(freq, duration = 0.1, type = 'sine', volume = 0.08) {
+    this._ensureCtx();
+    if (!this.ctx) return;
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, this.ctx.currentTime);
+    gain.gain.setValueAtTime(volume, this.ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + duration);
+    osc.connect(gain);
+    gain.connect(this.ctx.destination);
+    osc.start();
+    osc.stop(this.ctx.currentTime + duration);
+  }
+
+  playWarning(now) {
+    if (now - this.lastBeep < 0.45) return;
+    this.lastBeep = now;
+    this.playTone(540, 0.09, 'triangle', 0.07);
+  }
+
+  playReward() {
+    this.playTone(660, 0.12, 'sine', 0.06);
+  }
+
+  playFail() {
+    this.playTone(180, 0.35, 'sawtooth', 0.1);
+  }
+}
 
 /**
  * Foundation for 6 Playable Levels
@@ -321,12 +371,12 @@ class Renderer {
     ctx.restore();
   }
 
-  _drawWoodenBeam(cx, cy, beamWidth, beamAngle) {
+  _drawWoodenBeam(cx, cy, beamWidth, beamAngle, vibration = 0) {
     const { ctx } = this;
     const halfW = beamWidth / 2;
 
     ctx.save();
-    ctx.translate(cx, cy);
+    ctx.translate(cx + vibration, cy + vibration * 0.5);
     ctx.rotate(beamAngle);
 
     // Beam drop shadow
@@ -484,9 +534,27 @@ class Renderer {
 
     this._drawGroundPlatform(cx, cy);
     this._drawMetallicPivot(cx, cy);
-    this._drawWoodenBeam(cx, cy, state.level.beamWidth, state.beamAngle);
+    this._drawWoodenBeam(cx, cy, state.level.beamWidth, state.beamAngle, state.vibrationOffset || 0);
     this._drawPlacementIndicator(cx, cy, state);
     this._drawWeightObjects(cx, cy, state);
+    this._drawWarningLights(state, time);
+  }
+
+  _drawWarningLights(state, time) {
+    if (state.balanceStatus !== 'CRITICAL' && state.balanceStatus !== 'WARNING') return;
+    const { ctx, width, height } = this;
+    const pulse = 0.5 + 0.5 * Math.sin(time * (state.balanceStatus === 'CRITICAL' ? 14 : 6));
+    const color = state.balanceStatus === 'CRITICAL'
+      ? `rgba(244, 63, 94, ${0.18 * pulse})`
+      : `rgba(245, 158, 11, ${0.1 * pulse})`;
+
+    ctx.save();
+    const grad = ctx.createRadialGradient(width / 2, height / 2, width * 0.25, width / 2, height / 2, width * 0.75);
+    grad.addColorStop(0, 'rgba(0,0,0,0)');
+    grad.addColorStop(1, color);
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, width, height);
+    ctx.restore();
   }
 
   _drawPlacementIndicator(cx, cy, state) {
@@ -627,6 +695,7 @@ class PhysicsEngine {
     const angularDamping = -sim.angularVel * 2.6;
 
     const netTorque = totalBallTorque + playerTorque + restoringTorque + angularDamping;
+    sim.netTorque = netTorque;
     sim.angularVel += (netTorque / totalInertia) * dt;
     sim.beamAngle += sim.angularVel * dt;
 
@@ -725,6 +794,7 @@ class Game {
     this.renderer = new Renderer(this.canvas);
     this.input = new InputManager(this.canvas);
     this.physics = new PhysicsEngine();
+    this.sound = new SoundManager();
 
     this.ui = {
       loading: document.getElementById('loading-screen'),
@@ -733,10 +803,15 @@ class Game {
       menu: document.getElementById('menu-screen'),
       levelSelect: document.getElementById('level-select-screen'),
       pause: document.getElementById('pause-screen'),
+      gameOver: document.getElementById('gameover-screen'),
+      gameOverScore: document.getElementById('gameover-score'),
       hud: document.getElementById('hud'),
       hudLevel: document.getElementById('hud-level'),
       hudLevelName: document.getElementById('hud-level-name'),
       hudTimer: document.getElementById('hud-timer'),
+      hudScore: document.getElementById('hud-score'),
+      balanceStatus: document.getElementById('balance-status'),
+      balanceFill: document.getElementById('balance-fill'),
     };
 
     this.levelManager = new LevelManager(
@@ -773,6 +848,8 @@ class Game {
     document.getElementById('btn-resume').addEventListener('click', () => this.setState(GameState.PLAYING));
     document.getElementById('btn-restart').addEventListener('click', () => this.startLevel(this.levelManager.currentIndex));
     document.getElementById('btn-quit').addEventListener('click', () => this.setState(GameState.MENU));
+    document.getElementById('btn-retry').addEventListener('click', () => this.startLevel(this.levelManager.currentIndex));
+    document.getElementById('btn-gameover-menu').addEventListener('click', () => this.setState(GameState.MENU));
 
     this.input.onPauseToggle = () => {
       if (this.state === GameState.PLAYING || this.state === GameState.PAUSED) {
@@ -893,6 +970,7 @@ class Game {
     this.ui.menu.classList.toggle('active', newState === GameState.MENU);
     this.ui.levelSelect.classList.toggle('active', newState === GameState.LEVEL_SELECT);
     this.ui.pause.classList.toggle('active', newState === GameState.PAUSED);
+    this.ui.gameOver.classList.toggle('active', newState === GameState.GAME_OVER);
     this.ui.hud.classList.toggle('hidden', newState !== GameState.PLAYING && newState !== GameState.PAUSED);
   }
 
@@ -906,6 +984,12 @@ class Game {
       level,
       beamAngle: 0,
       angularVel: 0,
+      netTorque: 0,
+      balanceStatus: 'SAFE',
+      criticalTimer: 0,
+      score: 0,
+      rewardTimer: 0,
+      vibrationOffset: 0,
       weights: [],
       impactParticles: [],
       placementPreview: { active: false, valid: false, snapX: 0, localY: 0, radius: 15 },
@@ -961,6 +1045,58 @@ class Game {
 
     const tilt = this.draggedWeight ? 0 : this.input.getTiltInput();
     this.physics.step(this.sim, tilt, dt, cx, cy);
+    this._updateBalanceDetection(dt);
+  }
+
+  _updateBalanceDetection(dt) {
+    const { level, beamAngle, angularVel } = this.sim;
+    const angleRatio = Math.min(1, Math.abs(beamAngle) / level.maxTilt);
+    const pct = Math.round(angleRatio * 100);
+
+    let status = 'SAFE';
+    let color = '#34d399';
+    if (angleRatio >= 0.8) {
+      status = 'CRITICAL';
+      color = '#fb7185';
+    } else if (angleRatio >= 0.45) {
+      status = 'WARNING';
+      color = '#fbbf24';
+    }
+
+    this.sim.balanceStatus = status;
+    this.ui.balanceFill.style.width = `${Math.max(6, pct)}%`;
+    this.ui.balanceFill.style.backgroundColor = color;
+    this.ui.balanceStatus.textContent = status;
+    this.ui.balanceStatus.className = `status-badge status-${status.toLowerCase()}`;
+
+    // Beam vibration & sound feedback
+    if (status === 'CRITICAL') {
+      this.sim.vibrationOffset = (Math.random() - 0.5) * 4.5;
+      this.sim.criticalTimer += dt;
+      this.sound.playWarning(this.elapsed);
+      if (this.sim.criticalTimer >= 2.0) {
+        this.sound.playFail();
+        this.ui.gameOverScore.textContent = `FINAL SCORE: ${Math.floor(this.sim.score)}`;
+        this.setState(GameState.GAME_OVER);
+      }
+    } else if (status === 'WARNING') {
+      this.sim.vibrationOffset = (Math.random() - 0.5) * 1.5;
+      this.sim.criticalTimer = Math.max(0, this.sim.criticalTimer - dt * 0.5);
+    } else {
+      this.sim.vibrationOffset = 0;
+      this.sim.criticalTimer = Math.max(0, this.sim.criticalTimer - dt);
+      // Reward stable balancing
+      if (Math.abs(angularVel) < 0.25 && this.sim.weights.some((w) => w.onBeam)) {
+        this.sim.score += dt * 15;
+        this.sim.rewardTimer += dt;
+        if (this.sim.rewardTimer >= 3.0) {
+          this.sim.rewardTimer = 0;
+          this.sound.playReward();
+        }
+      }
+    }
+
+    this.ui.hudScore.textContent = `SCORE: ${Math.floor(this.sim.score)}`;
   }
 
   _loop(timestamp) {
