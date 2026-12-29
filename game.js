@@ -66,12 +66,12 @@ class SoundManager {
  * Foundation for 6 Playable Levels
  */
 const LEVELS = [
-  { id: 1, name: 'Balance Basics', beamWidth: 420, maxTilt: 0.35, gravity: 520, friction: 0.992, wind: 0, holdDuration: 5.0, timeLimit: 0, safeRatio: 0.45, critRatio: 0.80 },
-  { id: 2, name: 'Weight Control', beamWidth: 360, maxTilt: 0.32, gravity: 560, friction: 0.992, wind: 18, holdDuration: 6.0, timeLimit: 180, safeRatio: 0.35, critRatio: 0.72 },
-  { id: 3, name: 'Moving Blockers', beamWidth: 340, maxTilt: 0.40, gravity: 600, friction: 0.994, wind: -15, holdDuration: 7.0, timeLimit: 180, safeRatio: 0.35, critRatio: 0.72 },
-  { id: 4, name: 'Crosswinds', beamWidth: 320, maxTilt: 0.42, gravity: 640, friction: 0.995, wind: 48, holdDuration: 8.0, timeLimit: 180, safeRatio: 0.35, critRatio: 0.72 },
-  { id: 5, name: 'Ice Surface', beamWidth: 300, maxTilt: 0.44, gravity: 680, friction: 0.9985, wind: -36, holdDuration: 9.0, timeLimit: 180, safeRatio: 0.32, critRatio: 0.70 },
-  { id: 6, name: 'Final Equilibrium', beamWidth: 260, maxTilt: 0.46, gravity: 740, friction: 0.998, wind: 58, holdDuration: 10.0, timeLimit: 180, safeRatio: 0.30, critRatio: 0.68 },
+  { id: 1, name: 'Balance Basics', diff: '★☆☆☆☆☆', beamWidth: 420, maxTilt: 0.36, gravity: 500, friction: 0.992, wind: 0, holdDuration: 5.0, timeLimit: 0, safeRatio: 0.45, critRatio: 0.82 },
+  { id: 2, name: 'Weight Control', diff: '★★☆☆☆☆', beamWidth: 360, maxTilt: 0.33, gravity: 550, friction: 0.993, wind: 16, holdDuration: 6.0, timeLimit: 180, safeRatio: 0.38, critRatio: 0.76 },
+  { id: 3, name: 'Moving Blockers', diff: '★★★☆☆☆', beamWidth: 340, maxTilt: 0.36, gravity: 590, friction: 0.994, wind: -20, holdDuration: 7.0, timeLimit: 165, safeRatio: 0.36, critRatio: 0.74 },
+  { id: 4, name: 'Falling Weights', diff: '★★★★☆☆', beamWidth: 320, maxTilt: 0.38, gravity: 630, friction: 0.995, wind: 32, holdDuration: 8.0, timeLimit: 150, safeRatio: 0.34, critRatio: 0.72 },
+  { id: 5, name: 'Pendulum Lab', diff: '★★★★★☆', beamWidth: 300, maxTilt: 0.40, gravity: 670, friction: 0.997, wind: -34, holdDuration: 9.0, timeLimit: 135, safeRatio: 0.32, critRatio: 0.70 },
+  { id: 6, name: 'Final Equilibrium', diff: '★★★★★★', beamWidth: 270, maxTilt: 0.42, gravity: 710, friction: 0.9975, wind: 42, holdDuration: 10.0, timeLimit: 120, safeRatio: 0.30, critRatio: 0.68 },
 ];
 
 /**
@@ -1008,6 +1008,10 @@ class Game {
       hud: document.getElementById('hud'),
       hudLevel: document.getElementById('hud-level'),
       hudLevelName: document.getElementById('hud-level-name'),
+      hudDifficulty: document.getElementById('hud-difficulty'),
+      levelTransition: document.getElementById('level-transition'),
+      transitionTitle: document.getElementById('transition-title'),
+      transitionSub: document.getElementById('transition-sub'),
       hudTimer: document.getElementById('hud-timer'),
       hudHold: document.getElementById('hud-hold'),
       hudScore: document.getElementById('hud-score'),
@@ -1251,10 +1255,27 @@ class Game {
     this.elapsed = 0;
     this.ui.hudLevel.textContent = `LEVEL ${level.id} / ${LEVELS.length}`;
     this.ui.hudLevelName.textContent = level.name;
+    this.ui.hudDifficulty.textContent = level.diff;
     this.ui.hudTimer.classList.remove('timer-low');
-    this.ui.hudTimer.textContent = level.timeLimit > 0 ? '03:00' : '00:00';
+    if (level.timeLimit > 0) {
+      const m = String(Math.floor(level.timeLimit / 60)).padStart(2, '0');
+      const s = String(level.timeLimit % 60).padStart(2, '0');
+      this.ui.hudTimer.textContent = `${m}:${s}`;
+    } else {
+      this.ui.hudTimer.textContent = '00:00';
+    }
     this.ui.hudHold.textContent = `HOLD: 0.0 / ${level.holdDuration.toFixed(1)}s`;
     this.ui.tutorialBanner.classList.toggle('hidden', level.id !== 1);
+
+    // Animated level transition banner
+    this.ui.transitionTitle.textContent = `LEVEL ${level.id}`;
+    this.ui.transitionSub.textContent = `${level.name} • ${level.diff}`;
+    this.ui.levelTransition.classList.remove('hidden');
+    clearTimeout(this._transitionTimer);
+    this._transitionTimer = setTimeout(() => {
+      this.ui.levelTransition.classList.add('hidden');
+    }, 1300);
+
     this.setState(GameState.PLAYING);
   }
 
