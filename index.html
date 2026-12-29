@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>BALANCE BEAM</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div id="game-container">
+    <!-- Responsive HTML5 Canvas -->
+    <canvas id="game-canvas" aria-label="Balance Beam Game Canvas"></canvas>
+
+    <!-- Animated Loading Screen -->
+    <div id="loading-screen" class="overlay active" role="status" aria-live="polite">
+      <div class="loader-content">
+        <div class="beam-loader" aria-hidden="true">
+          <div class="loader-ball"></div>
+          <div class="loader-beam"></div>
+          <div class="loader-fulcrum"></div>
+        </div>
+        <h1 class="game-title">BALANCE <span>BEAM</span></h1>
+        <p class="loader-subtitle">CALIBRATING PHYSICS ENGINE</p>
+        <div class="progress-track">
+          <div id="loading-bar" class="progress-fill"></div>
+        </div>
+        <div id="loading-percent" class="loading-percent">0%</div>
+      </div>
+    </div>
+
+    <!-- Main Menu Overlay -->
+    <div id="menu-screen" class="overlay">
+      <div class="panel menu-panel">
+        <h1 class="game-title">BALANCE <span>BEAM</span></h1>
+        <p class="tagline">Master gravity, momentum, and precision across 6 trials.</p>
+        <div class="menu-actions">
+          <button id="btn-play" class="btn btn-primary">PLAY</button>
+          <button id="btn-levels" class="btn btn-secondary">SELECT LEVEL</button>
+        </div>
+        <div class="controls-hint">
+          <span><kbd>A</kbd> / <kbd>D</kbd> or <kbd>←</kbd> / <kbd>→</kbd> Tilt Beam</span>
+          <span><kbd>Mouse</kbd> Direct Tilt</span>
+          <span><kbd>P</kbd> / <kbd>Esc</kbd> Pause</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Level Select Overlay (6 Playable Levels Foundation) -->
+    <div id="level-select-screen" class="overlay">
+      <div class="panel level-panel">
+        <h2>SELECT LEVEL</h2>
+        <div id="level-grid" class="level-grid"></div>
+        <button id="btn-back-menu" class="btn btn-secondary">BACK</button>
+      </div>
+    </div>
+
+    <!-- In-Game HUD -->
+    <div id="hud" class="hud hidden">
+      <div class="hud-left">
+        <span id="hud-level" class="hud-badge">LEVEL 1 / 6</span>
+        <span id="hud-level-name" class="hud-label">Steady Ground</span>
+      </div>
+      <div class="hud-center">
+        <span id="hud-timer" class="hud-timer">00:00</span>
+      </div>
+      <div class="hud-right">
+        <button id="btn-pause" class="btn-icon" title="Pause (P / Esc)" aria-label="Pause">❚❚</button>
+      </div>
+    </div>
+
+    <!-- Pause Overlay -->
+    <div id="pause-screen" class="overlay">
+      <div class="panel small-panel">
+        <h2>PAUSED</h2>
+        <div class="menu-actions">
+          <button id="btn-resume" class="btn btn-primary">RESUME</button>
+          <button id="btn-restart" class="btn btn-secondary">RESTART</button>
+          <button id="btn-quit" class="btn btn-secondary">MAIN MENU</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="game.js"></script>
+</body>
+</html>
